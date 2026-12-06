@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 import app.main as engine
-from app.main import PlanRequest, RenderRequest, StoryboardRenderRequest, _concat_manifest
+from app.main import BlenderRenderRequest, PlanRequest, RenderRequest, StoryboardRenderRequest, _concat_manifest
 from app.visual_render import create_storyboard_frames
 
 
@@ -152,6 +152,33 @@ class RequestContractTests(unittest.TestCase):
                 self.assertEqual(download.status_code, 200)
                 self.assertEqual(download.headers["content-type"], "video/mp4")
                 self.assertGreater(len(download.content), 1000)
+
+
+    def test_blender_request_contract(self):
+        request = BlenderRenderRequest(job_id="blender_123", title="The Lost Key", duration_seconds=45)
+        self.assertEqual(request.duration_seconds, 45)
+        self.assertEqual(request.fps, 24)
+
+    def test_blender_request_rejects_unsafe_job_id(self):
+        with self.assertRaises(ValidationError):
+            BlenderRenderRequest(job_id="../outside", title="The Lost Key")
+
+    def test_3d_render_endpoint_fails_closed_when_blender_missing(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(engine, "API_TOKEN", "test-secret"), \
+                 patch.object(engine, "WORK_DIR", Path(temp_dir)), \
+                 patch.object(engine.shutil, "which", return_value=None):
+                client = TestClient(engine.app)
+                response = client.post(
+                    "/v1/render/3d",
+                    json={"job_id": "blender_123", "title": "The Lost Key", "duration_seconds": 5},
+                    headers={"X-Engine-Token": "test-secret"},
+                )
+                self.assertEqual(response.status_code, 202, response.text)
+                status = client.get("/v1/jobs/blender_123", headers={"X-Engine-Token": "test-secret"})
+                self.assertEqual(status.status_code, 200)
+                self.assertEqual(status.json()["status"], "failed")
+                self.assertIn("Blender is not installed", status.json()["error"])
 
     def test_render_endpoint_rejects_missing_auth(self):
         with patch.object(engine, "API_TOKEN", "test-secret"):
