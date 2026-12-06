@@ -232,8 +232,8 @@ export default function Home() {
           <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Quality control</button>
         </div>
         {tab === "story" && <div className="story-content">
-          <div className="story-highlight"><small>EDITORIAL CLASSIFICATION</small><p>{story.category.replaceAll("_", " ")} · {story.mode} · {story.verificationStatus.replaceAll("_", " ")}</p></div>
-          {story.editorialWarnings.map((warning, index) => <div className="engine-note" key={index}><strong>Editorial warning</strong><p>{warning}</p></div>)}
+          <div className="story-highlight"><small>EDITORIAL CLASSIFICATION</small><p>{(story.category || "open_topic").replaceAll("_", " ")} · {story.mode || "inspired"} · {(story.verificationStatus || "NEEDS_RESEARCH").replaceAll("_", " ")}</p></div>
+          {(story.editorialWarnings || []).map((warning, index) => <div className="engine-note" key={index}><strong>Editorial warning</strong><p>{warning}</p></div>)}
           <div className="story-highlight"><small>HOOK</small><p>{story.hook}</p></div>
           <h3>Full narration</h3><p className="narration">{story.narration}</p>
           <div className="field-row">
