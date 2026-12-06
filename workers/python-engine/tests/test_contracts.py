@@ -1,6 +1,7 @@
 import shutil
 import tempfile
 import unittest
+import wave
 from unittest.mock import patch
 from pathlib import Path
 
@@ -132,6 +133,8 @@ class RequestContractTests(unittest.TestCase):
                 self.assertEqual(result["status"], "completed")
                 self.assertEqual(result["audio"], "local_espeak_ng_tts")
                 self.assertGreater(result["bytes"], 1000)
+                with wave.open(str(Path(temp_dir) / "integration_123" / "voiceover.wav"), "rb") as audio:
+                    self.assertGreaterEqual(audio.getnframes() / audio.getframerate(), 14.5)
 
                 download = client.get(
                     "/v1/jobs/integration_123/storyboard",
