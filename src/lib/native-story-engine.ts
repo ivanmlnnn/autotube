@@ -69,6 +69,7 @@ export function generateNativeStory(input: {
   sourceUrls?: string[];
   pillar: NativePillar;
   duration: 35 | 45 | 55;
+  language?: "id" | "en";
 }): NativeStory {
   const topic = clean(input.topic);
   const topicLabel = topic.replace(/[.!?]+$/, "");
@@ -184,6 +185,56 @@ export function generateNativeStory(input: {
       { beat: "MEANING", narration: `${reveal} Different tellings may preserve different details.`, action: "Show the symbolic consequence and the tradition's cultural context.", caption: "A myth carries meaning.", sound: "Warm mythic resolution." },
       { beat: "QUESTION", narration: "Which version of this legend have you heard?", action: "End on an original symbolic tableau.", caption: "Which version do you know?", sound: "Soft ending." },
     ];
+  }
+
+  if (input.language === "id") {
+    const indonesianBeats: Record<StoryMode, Array<{ beat: string; narration: string; action: string; caption: string; sound: string }>> = {
+      fact: [
+        { beat: "PEMBUKA", narration: "Kisah " + topicLabel + " ternyata lebih rumit daripada yang sering diceritakan.", action: "Buka dengan rekonstruksi visual yang jelas dan tidak mengklaim sebagai rekaman asli.", caption: "Apa yang sebenarnya terjadi?", sound: "Dentuman pembuka dokumenter yang tenang." },
+        { beat: "KONTEKS", narration: "Pertama, kita perlu memahami waktu, tempat, dan alasan peristiwa ini penting.", action: "Tampilkan peta, garis waktu, atau ilustrasi lokasi.", caption: "Pahami konteksnya.", sound: "Denyut dokumenter lembut." },
+        { beat: "BUKTI", narration: "Berikutnya, periksa detail yang paling kuat didukung sumber tepercaya.", action: "Sorot dokumen, peta, atau garis waktu dengan label yang jelas.", caption: "Apa yang bisa dibuktikan?", sound: "Nada informasi singkat." },
+        { beat: "KOMPLIKASI", narration: "Namun, ada bagian yang masih diperdebatkan atau belum diketahui. Jangan menganggap dugaan sebagai kepastian.", action: "Bedakan bukti terkonfirmasi dan pertanyaan yang belum terjawab.", caption: "Tidak semuanya sudah pasti.", sound: "Ketegangan terukur." },
+        { beat: "KESIMPULAN", narration: "Kesimpulan terbaik harus mengikuti bukti, bukan dramatisasi yang dibuat-buat.", action: "Kembali ke peta atau garis waktu dan tunjukkan kesimpulan yang paling kuat.", caption: "Ikuti bukti, bukan rumor.", sound: "Resolusi dokumenter." },
+        { beat: "PERTANYAAN", narration: "Bagian mana dari kisah ini yang perlu kita telusuri lebih dalam?", action: "Akhiri dengan visual yang menghormati topik.", caption: "Apa yang perlu kita telusuri?", sound: "Penutup singkat." },
+      ],
+      tragedy: [
+        { beat: "PEMBUKA", narration: "Di balik peristiwa " + topicLabel + ", ada kisah manusia yang perlu kita pahami dengan hormat.", action: "Buka dengan suasana lokasi yang tenang tanpa visual grafis.", caption: "Kisah manusia di balik peristiwa.", sound: "Ambiens dokumenter yang lembut." },
+        { beat: "KONTEKS", narration: "Mari pahami latar waktu, tempat, dan keadaan yang didukung sumber tepercaya.", action: "Tampilkan peta dan garis waktu secara netral.", caption: "Pahami latar peristiwanya.", sound: "Denyut rendah." },
+        { beat: "FAKTA", narration: "Pisahkan fakta yang terkonfirmasi dari angka atau cerita yang belum dapat dipastikan.", action: "Tampilkan sumber dan fakta yang telah diverifikasi.", caption: "Periksa fakta dengan cermat.", sound: "Nada informasi." },
+        { beat: "DAMPAK", narration: "Perhatikan dampak terhadap masyarakat dan penyintas tanpa mengeksploitasi penderitaan.", action: "Tampilkan dampak sosial secara simbolis dan tidak grafis.", caption: "Dampaknya bagi manusia.", sound: "Musik reflektif." },
+        { beat: "PELAJARAN", narration: "Memahami peristiwa ini berarti menjaga ingatan, belajar dari bukti, dan menghormati mereka yang terdampak.", action: "Tampilkan penutup yang bermartabat dan tidak sensasional.", caption: "Ingat, pahami, dan belajar.", sound: "Resolusi reflektif." },
+        { beat: "PERTANYAAN", narration: "Sumber atau sisi sejarah mana yang sebaiknya kita pelajari berikutnya?", action: "Akhiri dengan visual simbolis yang tenang.", caption: "Apa yang perlu dipelajari berikutnya?", sound: "Penutup lembut." },
+      ],
+      myth: [
+        { beat: "PEMBUKA", narration: "Dalam mitologi tentang " + topicLabel + ", sebuah kisah lama menyimpan makna yang menarik.", action: "Tampilkan ilustrasi orisinal bernuansa mitologi, bukan artefak sejarah palsu.", caption: "Sebuah kisah dari mitologi.", sound: "Nada mitologis." },
+        { beat: "DUNIA", narration: "Dalam tradisi ini, dunia dipenuhi tokoh, kekuatan, dan kepercayaan yang membentuk kisahnya.", action: "Bangun lanskap dan simbol budaya secara orisinal.", caption: "Masuki dunia mitologi.", sound: "Ambiens atmosferik." },
+        { beat: "PERTANDA", narration: "Sebuah pertanda atau peristiwa aneh memulai konflik dalam versi kisah ini.", action: "Perkenalkan tokoh utama dan simbol penting.", caption: "Lalu muncul sebuah pertanda.", sound: "Dentang misterius." },
+        { beat: "PILIHAN", narration: "Tokoh utama harus mengambil keputusan yang mengubah arah kisah.", action: "Perlihatkan dilema melalui ekspresi dan gerakan karakter.", caption: "Satu pilihan mengubah segalanya.", sound: "Ketegangan meningkat." },
+        { beat: "MAKNA", narration: "Makna kisah ini berkaitan dengan nilai dan kepercayaan yang diwariskan lintas generasi.", action: "Tampilkan akibat simbolis dan konteks tradisinya.", caption: "Mitos membawa pesan.", sound: "Resolusi hangat." },
+        { beat: "PERTANYAAN", narration: "Versi mitologi mana yang pernah kamu dengar?", action: "Akhiri dengan tableau simbolis orisinal.", caption: "Kamu tahu versi yang mana?", sound: "Penutup lembut." },
+      ],
+      legend: [
+        { beat: "PEMBUKA", narration: "Legenda tentang " + topicLabel + " diwariskan melalui cerita dari generasi ke generasi.", action: "Buka dengan ilustrasi orisinal yang menghormati tradisi setempat.", caption: "Legenda yang diwariskan.", sound: "Nada pembuka folklor." },
+        { beat: "LATAR", narration: "Kita mulai dari latar budaya dan masyarakat yang menuturkan kisah ini.", action: "Tampilkan lingkungan dan motif budaya secara hormat.", caption: "Kenali asal ceritanya.", sound: "Ambiens tradisional." },
+        { beat: "PERTANDA", narration: "Dalam salah satu versi, sebuah kejadian menjadi awal dari konflik.", action: "Perkenalkan tokoh dan benda simbolis.", caption: "Semuanya bermula di sini.", sound: "Nada misteri." },
+        { beat: "UJIAN", narration: "Tokoh dalam legenda menghadapi ujian yang menentukan jalan ceritanya.", action: "Tampilkan konflik tanpa mengklaim sebagai kejadian sejarah terverifikasi.", caption: "Ujian pun dimulai.", sound: "Ketegangan." },
+        { beat: "PESAN", narration: "Setiap daerah bisa memiliki versi berbeda, dengan pesan budaya yang juga beragam.", action: "Tampilkan makna simbolis dan konteks tradisi.", caption: "Setiap versi punya makna.", sound: "Resolusi hangat." },
+        { beat: "PERTANYAAN", narration: "Apakah kamu pernah mendengar versi legenda yang berbeda?", action: "Akhiri dengan visual simbolis.", caption: "Pernah dengar versi lain?", sound: "Penutup singkat." },
+      ],
+      inspired: [
+        { beat: "PEMBUKA", narration: "Bayangkan sebuah kisah terinspirasi dari " + topicLabel + ", dengan satu detail yang mengubah segalanya.", action: "Perkenalkan karakter fiksi dan situasi dramatis yang jelas.", caption: "Bagaimana jika ini terjadi?", sound: "Dentuman pembuka." },
+        { beat: "KONTEKS", narration: "Tokoh utama menghadapi masalah yang tampak mustahil untuk diselesaikan.", action: "Tampilkan tujuan dan risiko yang dihadapi tokoh.", caption: "Masalahnya semakin besar.", sound: "Denyut rendah." },
+        { beat: "PETUNJUK", narration: "Namun, ada petunjuk kecil yang luput dari perhatian semua orang.", action: "Sorot petunjuk visual yang akan muncul lagi.", caption: "Ada petunjuk tersembunyi.", sound: "Nada petunjuk." },
+        { beat: "BALIKAN", narration: "Ketika petunjuk itu dipahami, rencana yang terlihat benar justru berubah menjadi masalah.", action: "Perlihatkan perubahan situasi melalui gerakan dan sudut kamera.", caption: "Semuanya berubah.", sound: "Ketegangan meningkat." },
+        { beat: "PENGUNGKAPAN", narration: "Jawabannya ternyata sudah terlihat sejak awal, tetapi maknanya baru sekarang dipahami.", action: "Ulangi petunjuk awal dengan konteks baru.", caption: "Jawabannya ada sejak awal.", sound: "Musik pengungkapan." },
+        { beat: "PERTANYAAN", narration: "Kalau kamu berada di posisi tokoh utama, apa yang akan kamu lakukan?", action: "Tokoh menatap kamera dan menunggu jawaban penonton.", caption: "Apa yang akan kamu lakukan?", sound: "Penutup singkat." },
+      ],
+    };
+    beats = indonesianBeats[input.mode];
+    logline = "Cerita " + (input.mode === "fact" ? "dokumenter" : input.mode === "tragedy" ? "sejarah yang sensitif" : input.mode === "myth" ? "mitologi" : input.mode === "legend" ? "folklor" : "fiksi terinspirasi sejarah") + " tentang " + topicLabel + ".";
+    hook = beats[0].narration;
+    clues = ["Perkenalkan konteks dan petunjuk yang relevan.", "Bedakan bukti, tradisi lisan, dan dramatisasi sesuai jenis cerita."];
+    reveal = beats[4].narration;
   }
 
   const durationWeights = [0.08, 0.14, 0.19, 0.22, 0.25, 0.12];
