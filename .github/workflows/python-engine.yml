@@ -45,7 +45,7 @@ jobs:
       - name: Render a real 3D MP4 in Blender
         run: |
           mkdir -p "${RUNNER_TEMP}/ivtech-render"
-          docker run --rm -v "${RUNNER_TEMP}/ivtech-render:/out" ivtech-autotube-blender:ci \
+          docker run --rm -e IVTECH_RENDER_ENGINE=BLENDER_WORKBENCH -v "${RUNNER_TEMP}/ivtech-render:/out" ivtech-autotube-blender:ci \
             blender -b --python /app/app/blender_scene.py -- \
             --output /out/ivtech-smoke.mp4 --duration 5 --title "IVTECH CI Smoke Test" \
             --fps 12 --resolution-percentage 20
