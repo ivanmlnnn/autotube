@@ -51,3 +51,14 @@ python -m unittest discover -s tests -v
 ```
 
 These tests cover request validation and render filename/clip-count constraints. They do not prove that a hosted renderer or visual-generation model is deployed.
+
+## Native stickman storyboard renderer
+
+The Python worker now includes an authenticated `POST /v1/render/storyboard` endpoint. It creates original procedural stickman scene cards with Pillow and encodes them into a vertical MP4 with FFmpeg. This is a deterministic storyboard/slideshow renderer, not neural image generation or character animation. It currently has no voice-over, music, or sound track. The endpoint returns a worker-local output path; production download delivery and a hosted worker are still required before the dashboard can use it end-to-end.
+
+The worker image installs Pillow, FFmpeg, and DejaVu fonts. Contract tests cover request validation and the generated 720×1280 scene frames. Run them from `workers/python-engine`:
+
+```bash
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
