@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.main import PlanRequest, RenderRequest, StoryboardRenderRequest
+from app.main import PlanRequest, RenderRequest, StoryboardRenderRequest, _concat_manifest
 from app.visual_render import create_storyboard_frames
 
 
@@ -35,6 +35,34 @@ class RequestContractTests(unittest.TestCase):
                 job_id="job_123456",
                 clips=["/tmp/ivtech-engine/a.mp4"],
                 output_name="final.mov",
+            )
+
+    def test_concat_manifest_uses_real_line_breaks(self):
+        manifest = _concat_manifest(
+            [Path("/tmp/scene one.png"), Path("/tmp/scene two.png")],
+            [7.5, 7.5],
+        )
+        self.assertEqual(manifest.count("\\n"), 5)
+        self.assertNotIn("\\\\n", manifest)
+        self.assertIn("duration 7.5000", manifest)
+
+    def test_storyboard_request_accepts_local_voice_choice(self):
+        request = StoryboardRenderRequest(
+            job_id="job_123456",
+            title="A short story",
+            scenes=[{"caption": f"Scene {i}", "narration": f"Line {i}"} for i in range(4)],
+            voice="en-gb",
+        )
+        self.assertEqual(request.voice, "en-gb")
+        self.assertEqual(request.scenes[0].narration, "Line 0")
+
+    def test_storyboard_request_rejects_unlisted_voice(self):
+        with self.assertRaises(ValidationError):
+            StoryboardRenderRequest(
+                job_id="job_123456",
+                title="A short story",
+                scenes=[{"caption": f"Scene {i}"} for i in range(4)],
+                voice="custom-shell-command",
             )
 
     def test_storyboard_request_requires_four_scenes(self):
