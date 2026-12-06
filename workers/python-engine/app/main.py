@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.visual_render import create_storyboard_frames
@@ -216,6 +217,23 @@ def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | No
         "bytes": output.stat().st_size,
         "duration_seconds": request.duration_seconds,
     }
+
+
+@app.get("/v1/jobs/{job_id}/storyboard")
+def download_storyboard(job_id: str, x_engine_token: str | None = Header(default=None)):
+    authorize(x_engine_token)
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{6,80}", job_id):
+        raise HTTPException(status_code=400, detail="Invalid job id")
+    root = WORK_DIR.resolve()
+    output = (root / job_id / "storyboard.mp4").resolve()
+    if root not in output.parents or not output.is_file():
+        raise HTTPException(status_code=404, detail="Storyboard video not found")
+    return FileResponse(
+        path=output,
+        media_type="video/mp4",
+        filename=f"{job_id}-storyboard.mp4",
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @app.post("/v1/render/concat")
