@@ -46,8 +46,8 @@ class RequestContractTests(unittest.TestCase):
             [Path("/tmp/scene one.png"), Path("/tmp/scene two.png")],
             [7.5, 7.5],
         )
-        self.assertEqual(manifest.count("\\n"), 5)
-        self.assertNotIn("\\\\n", manifest)
+        self.assertEqual(manifest.count("\n"), 5)
+        self.assertNotIn(r"\n", manifest)
         self.assertIn("duration 7.5000", manifest)
 
     def test_storyboard_request_accepts_local_voice_choice(self):
