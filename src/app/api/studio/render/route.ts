@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const caption = typeof item.caption === "string" ? item.caption.trim().slice(0, 240) : "";
     const narration = typeof item.narration === "string" ? item.narration.trim().slice(0, 700) : "";
     if (!caption && !narration) return null;
-    return { caption: caption || narration.slice(0, 240), narration };
+    return {\n      caption: caption || narration.slice(0, 240),\n      narration,\n      action: typeof item.action === "string" ? item.action.trim().slice(0, 500) : "",\n      visualPrompt: typeof item.visualPrompt === "string" ? item.visualPrompt.trim().slice(0, 700) : "",\n      sound: typeof item.sound === "string" ? item.sound.trim().slice(0, 240) : "",\n    };
   });
   if (safeScenes.some((scene) => scene === null)) {
     return NextResponse.json({ error: "Every scene needs a caption or narration." }, { status: 400 });
