@@ -76,6 +76,8 @@ export default function Home() {
   const [story, setStory] = useState<Story | null>(null);
   const [drafts, setDrafts] = useState<Story[]>([]);
   const [loading, setLoading] = useState(false);
+  const [rendering, setRendering] = useState(false);
+  const [renderedVideoUrl, setRenderedVideoUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<"story" | "storyboard" | "qc">("story");
 
@@ -132,6 +134,36 @@ export default function Home() {
     const next = [story, ...drafts.filter((item) => item.id !== story.id)].slice(0, 30);
     persist(next);
     setNotice("Draft disimpan di perangkat ini.");
+  }
+
+  async function renderVideo() {
+    if (!story) return;
+    setRendering(true);
+    setRenderedVideoUrl(null);
+    setNotice("Mengirim storyboard ke native render worker...");
+    try {
+      const response = await fetch("/api/studio/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: story.title,
+          duration_seconds: story.duration,
+          voice: "en-us",
+          scenes: story.scenes.map((scene) => ({
+            caption: scene.caption || scene.action,
+            narration: scene.narration,
+          })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Render worker gagal.");
+      setRenderedVideoUrl(data.downloadUrl as string);
+      setNotice("MP4 berhasil dirender. Unduh untuk pemeriksaan sebelum publikasi.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal merender MP4.");
+    } finally {
+      setRendering(false);
+    }
   }
 
   async function copyText(value: string, label: string) {
@@ -225,7 +257,9 @@ export default function Home() {
           <button className="secondary" onClick={exportStory}>Export JSON</button>
           <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
           <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
+          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Rendering MP4..." : "Render storyboard MP4"}</button>
         </div>
+        {renderedVideoUrl && <div className="story-highlight"><strong>MP4 render ready</strong><p><a href={renderedVideoUrl}>Download rendered video</a></p></div>}
         <div className="tabs">
           <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Story</button>
           <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Storyboard</button>
