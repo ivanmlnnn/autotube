@@ -52,7 +52,7 @@ class StoryPlan(BaseModel):
 class RenderRequest(BaseModel):
     job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
     clips: list[str] = Field(min_length=1, max_length=30)
-    output_name: str = Field(default="short.mp4", pattern=r"^[a-zA-Z0-9_-]{1,64}\\.mp4$")
+    output_name: str = Field(default="short.mp4", pattern=r"^[a-zA-Z0-9_-]{1,64}\.mp4$")
     width: int = Field(default=1080, ge=360, le=1920)
     height: int = Field(default=1920, ge=640, le=1920)
     fps: int = Field(default=30, ge=15, le=60)
@@ -164,7 +164,7 @@ def render_concat(request: RenderRequest, x_engine_token: str | None = Header(de
     # Escape concat-demuxer paths; shell is never invoked.
     def quote_concat_path(path: Path) -> str:
         return path.as_posix().replace("'", "'\\''")
-    list_file.write_text("".join(f"file '{quote_concat_path(p)}'\\n" for p in paths), encoding="utf-8")
+    list_file.write_text("".join(f"file '{quote_concat_path(p)}'\n" for p in paths), encoding="utf-8")
     command = [
         ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0",
         "-i", str(list_file), "-vf",
