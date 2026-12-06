@@ -67,7 +67,7 @@ class StoryboardRenderRequest(BaseModel):
     width: int = Field(default=720, ge=360, le=1080)
     height: int = Field(default=1280, ge=640, le=1920)
     fps: int = Field(default=24, ge=12, le=30)
-    voice: Literal["en-us", "en-gb", "en-au"] = "en-us"
+    voice: Literal["id", "en-us", "en-gb", "en-au"] = "id"
 
 
 class RenderRequest(BaseModel):
