@@ -70,10 +70,23 @@ jobs:
           assert data["protected_routes_configured"] is True, data
           PY
           JOB_ID="smoke$(date +%s)"
+          export JOB_ID
+          python - <<'PY'
+          import json, os
+          scenes = [
+            {"caption":"Mereka menemukan rumah","narration":"Halo.","action":"A character approaches a house","visual_prompt":"small village house at dusk","sound":"soft ambience","start":0,"duration":1.25},
+            {"caption":"Mobil melintas","narration":"Ayo.","action":"A car passes quickly","visual_prompt":"car on a quiet road","sound":"passing vehicle","start":1.25,"duration":1.25},
+            {"caption":"Hutan mulai gelap","narration":"Lihat.","action":"A character points toward a forest","visual_prompt":"trees in a dark forest","sound":"wind","start":2.5,"duration":1.25},
+            {"caption":"Rahasia terungkap","narration":"Selesai.","action":"A character reveals the temple","visual_prompt":"ancient temple monument","sound":"reveal accent","start":3.75,"duration":1.25}
+          ]
+          payload = {"job_id":os.environ["JOB_ID"],"title":"AUTOTUBE story render smoke test","duration_seconds":5,"fps":12,"resolution_percentage":20,"voice":"id","scenes":scenes}
+          with open(os.path.join(os.environ["RUNNER_TEMP"],"render-request.json"),"w") as f:
+              json.dump(payload,f,ensure_ascii=False)
+          PY
           curl --fail --silent --show-error \
             -H "Content-Type: application/json" \
             -H "X-Engine-Token: $TOKEN" \
-            -d "{\"job_id\":\"$JOB_ID\",\"title\":\"AUTOTUBE smoke test\",\"duration_seconds\":5,\"fps\":12,\"resolution_percentage\":20}" \
+            -d @"$RUNNER_TEMP/render-request.json" \
             http://127.0.0.1:8080/v1/render/3d > "$RUNNER_TEMP/submit.json"
 
           for attempt in $(seq 1 780); do
