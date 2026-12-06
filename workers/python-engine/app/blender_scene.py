@@ -9,6 +9,7 @@ image/video generation APIs. Blender must be installed on the worker.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import sys
@@ -26,6 +27,7 @@ def parse_args():
     parser.add_argument("--title", default="IVTECH STORY")
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--resolution-percentage", type=int, default=100, choices=[20, 25, 50, 75, 100])
+    parser.add_argument("--story-json", default="")
     return parser.parse_args(argv)
 
 
@@ -127,6 +129,12 @@ def add_text(body, location, size, mat, name):
 
 def main():
     args = parse_args()
+    story_data = {}
+    if args.story_json:
+        story_path = Path(args.story_json).resolve()
+        if story_path.is_file():
+            story_data = json.loads(story_path.read_text(encoding="utf-8"))
+    story_scenes = story_data.get("scenes") if isinstance(story_data.get("scenes"), list) else []
     output = Path(args.output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
@@ -159,6 +167,44 @@ def main():
 
     hero, hero_limbs, _ = build_character("Hero", -1.1, white, black)
     friend, friend_limbs, _ = build_character("Friend", 1.1, cyan, black)
+
+    # Story-driven acting: each authored beat gets a timed pose and caption.
+    if story_scenes:
+        total_frames = max(2, int(args.duration * args.fps))
+        for index, beat in enumerate(story_scenes[:12]):
+            if not isinstance(beat, dict):
+                continue
+            start_seconds = beat.get("start")
+            duration_seconds = beat.get("duration")
+            if not isinstance(start_seconds, (int, float)):
+                start_seconds = index * args.duration / len(story_scenes)
+            if not isinstance(duration_seconds, (int, float)) or duration_seconds <= 0:
+                duration_seconds = args.duration / len(story_scenes)
+            start_frame = max(1, min(total_frames, int(float(start_seconds) * args.fps) + 1))
+            end_frame = max(start_frame + 1, min(total_frames, int((float(start_seconds) + float(duration_seconds)) * args.fps)))
+            middle_frame = (start_frame + end_frame) // 2
+            action = str(beat.get("action") or beat.get("visual_prompt") or "").lower()
+            pose = 0.75 if any(word in action for word in ("point", "show", "reveal", "angkat")) else -0.65 if any(word in action for word in ("fear", "shock", "terkejut", "jatuh")) else 0.25
+            hero.location.x = -1.1 + (0.32 if index % 2 else -0.18)
+            hero.keyframe_insert(data_path="location", frame=start_frame)
+            hero.rotation_euler.z = 0.08 if index % 2 else -0.08
+            hero.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            key_rotation(hero_limbs["armR"], middle_frame, (pose, 0, -0.5))
+            key_rotation(hero_limbs["armL"], middle_frame, (-pose * 0.45, 0, 0.35))
+            friend.location.x = 1.1 + (0.28 if index % 2 else -0.22)
+            friend.keyframe_insert(data_path="location", frame=start_frame)
+            key_rotation(friend_limbs["armL"], middle_frame, (-pose, 0, 0.4))
+            caption = str(beat.get("caption") or beat.get("narration") or beat.get("action") or "").strip()
+            if caption:
+                caption_obj = add_text(caption[:72], (-3.0, -1.15, 0.36), 0.15, cyan, f"Story beat {index + 1}")
+                caption_obj.hide_render = True
+                caption_obj.keyframe_insert(data_path="hide_render", frame=1)
+                caption_obj.hide_render = False
+                caption_obj.keyframe_insert(data_path="hide_render", frame=start_frame)
+                caption_obj.hide_render = True
+                caption_obj.keyframe_insert(data_path="hide_render", frame=min(total_frames, end_frame + 1))
+    else:
+        story_scenes = [{"caption": args.title, "action": "The two characters meet"}]
 
     # Camera: portrait composition, slightly elevated cinematic three-quarter angle.
     bpy.ops.object.camera_add(location=(0, -10.5, 4.2))
@@ -209,6 +255,15 @@ def main():
     scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
     scene.render.filepath = str(output)
     scene.world.color = (.008, .018, .022)
+    # Subtle camera reframing per story beat creates a deliberate sequence rhythm.
+    if len(story_scenes) > 1:
+        total_frames = max(2, int(args.duration * args.fps))
+        for index, _beat in enumerate(story_scenes[:12]):
+            frame = max(1, min(total_frames, int(index * total_frames / len(story_scenes)) + 1))
+            camera.location.x = -0.22 if index % 2 == 0 else 0.22
+            camera.keyframe_insert(data_path="location", frame=frame)
+            camera.data.lens = 46 + (index % 3) * 2
+            camera.data.keyframe_insert(data_path="lens", frame=frame)
     # AgX is not present in every distro-packaged Blender version.
     view_transform_items = bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items
     view_transforms = {item.identifier for item in view_transform_items}
