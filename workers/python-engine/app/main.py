@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
-import tempfile
 import uuid
 from pathlib import Path
 from typing import Literal
@@ -11,9 +11,9 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 API_TOKEN = os.getenv("ENGINE_API_TOKEN", "")
-WORK_DIR = Path(os.getenv("WORK_DIR", "/tmp/ivtech-engine"))
+WORK_DIR = Path(os.getenv("WORK_DIR", "/tmp/ivtech-engine")).resolve()
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="IVTECH Native Production Engine", version=APP_VERSION)
@@ -23,8 +23,8 @@ class PlanRequest(BaseModel):
     topic: str = Field(min_length=8, max_length=500)
     pillar: Literal["The Hidden Truth", "Underdog Turnaround", "The Moral Twist", "The Strange Object", "The Social Experiment"] = "The Hidden Truth"
     duration_seconds: int = Field(default=45, ge=15, le=90)
-    language: str = "en"
-    visual_style: str = "minimal original stickman animation"
+    language: str = Field(default="en", min_length=2, max_length=12)
+    visual_style: str = Field(default="minimal original stickman animation", max_length=160)
 
 
 class Scene(BaseModel):
@@ -50,16 +50,19 @@ class StoryPlan(BaseModel):
 
 
 class RenderRequest(BaseModel):
-    job_id: str = Field(min_length=6, max_length=80)
+    job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
     clips: list[str] = Field(min_length=1, max_length=30)
-    output_name: str = "short.mp4"
+    output_name: str = Field(default="short.mp4", pattern=r"^[a-zA-Z0-9_-]{1,64}\\.mp4$")
     width: int = Field(default=1080, ge=360, le=1920)
     height: int = Field(default=1920, ge=640, le=1920)
     fps: int = Field(default=30, ge=15, le=60)
 
 
 def authorize(token: str | None) -> None:
-    if API_TOKEN and token != API_TOKEN:
+    # Fail closed: a missing production secret must never expose write/render endpoints.
+    if not API_TOKEN:
+        raise HTTPException(status_code=503, detail="Worker is not configured: ENGINE_API_TOKEN is required")
+    if token is None or not __import__("hmac").compare_digest(token, API_TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -72,6 +75,7 @@ def health():
         "ffmpeg": shutil.which("ffmpeg") is not None,
         "model_runtime": "not configured",
         "external_generation_apis": False,
+        "protected_routes_configured": bool(API_TOKEN),
     }
 
 
@@ -97,24 +101,26 @@ def plan_story(request: PlanRequest, x_engine_token: str | None = Header(default
         "Pay off the clue with a clear emotional reveal.",
         "End on a specific question that follows naturally from the story.",
     ]
+    camera = ["Fast visual close-up", "Medium establishing shot", "Insert clue shot", "Dynamic movement", "Clear reveal close-up", "Hold on final expression"]
+    sound = ["Immediate impact accent", "Low restrained ambience", "Subtle clue cue", "Rising tension", "Emotional release", "Short clean tail"]
     scenes: list[Scene] = []
-    for i, (start, end, purpose) in enumerate(beats):
+    for i, (start, end, _) in enumerate(beats):
         start_s = round(total * start, 2)
         end_s = round(total * end, 2)
         scenes.append(Scene(
             index=i + 1,
             start_seconds=start_s,
             duration_seconds=round(end_s - start_s, 2),
-            purpose=f"{names[i]} — {purpose}",
-            voiceover=f"[Write concise {request.language} narration for: {descriptions[i]}]",
+            purpose=f"{names[i]} — {descriptions[i]}",
+            voiceover=f"[Draft narration in {request.language}: {descriptions[i]} Topic: {request.topic}]",
             visual_prompt=(
                 f"{request.visual_style}; original recurring stickman character; "
                 f"story topic: {request.topic}; beat: {descriptions[i]}; "
                 "vertical 9:16 composition, centered readable action, consistent character design, "
                 "no text, no logo, no watermark"
             ),
-            camera=["Fast visual close-up", "Medium establishing shot", "Insert clue shot", "Dynamic movement", "Clear reveal close-up", "Hold on final expression"][i],
-            sound_design=["Immediate impact accent", "Low restrained ambience", "Subtle clue cue", "Rising tension", "Emotional release", "Short clean tail"][i],
+            camera=camera[i],
+            sound_design=sound[i],
         ))
     return StoryPlan(
         job_id=job_id,
@@ -145,16 +151,20 @@ def render_concat(request: RenderRequest, x_engine_token: str | None = Header(de
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise HTTPException(status_code=503, detail="FFmpeg is not installed in this worker image")
-    paths = [Path(p).resolve() for p in request.clips]
-    # Only allow files under WORK_DIR; never accept arbitrary host paths.
     root = WORK_DIR.resolve()
+    paths = [Path(p).resolve() for p in request.clips]
     if any(root not in p.parents or not p.is_file() for p in paths):
         raise HTTPException(status_code=400, detail="Each clip must be an existing file inside WORK_DIR")
-    job_dir = WORK_DIR / request.job_id
+    job_dir = (WORK_DIR / request.job_id).resolve()
+    if root not in job_dir.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
     job_dir.mkdir(parents=True, exist_ok=True)
     list_file = job_dir / "concat.txt"
-    output = job_dir / Path(request.output_name).name
-    list_file.write_text("".join(f"file '{p.as_posix()}'\n" for p in paths), encoding="utf-8")
+    output = job_dir / request.output_name
+    # Escape concat-demuxer paths; shell is never invoked.
+    def quote_concat_path(path: Path) -> str:
+        return path.as_posix().replace("'", "'\\''")
+    list_file.write_text("".join(f"file '{quote_concat_path(p)}'\\n" for p in paths), encoding="utf-8")
     command = [
         ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0",
         "-i", str(list_file), "-vf",
@@ -163,7 +173,10 @@ def render_concat(request: RenderRequest, x_engine_token: str | None = Header(de
         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output),
     ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=900)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=900, check=False)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=408, detail="Render exceeded the 15-minute request limit; use an asynchronous job worker")
     if result.returncode:
         raise HTTPException(status_code=422, detail={"message": "FFmpeg render failed", "stderr": result.stderr[-3000:]})
     return {"ok": True, "job_id": request.job_id, "output_path": str(output), "bytes": output.stat().st_size}
