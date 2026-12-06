@@ -10,7 +10,8 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "ENGINE_API_URL": "https://autotube-render-engine-production.up.railway.app"
+    "ENGINE_API_URL": "https://autotube-render-engine-production.up.railway.app",
+    "ENGINE_RENDER_MODE": "3d"
   },
   "observability": {
     "enabled": true
