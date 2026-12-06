@@ -22,7 +22,7 @@ The Native Studio accepts open-ended topics and supports:
 - Python/FFmpeg worker scaffold is under `workers/python-engine`.
 
 ## Important capability boundaries
-- The native story planner is deterministic/rule-based. It is not a neural LLM and does not call external AI generation services.
+- The native story planner is deterministic/rule-based. It is not a neural LLM and does not call external AI generation services. Its current story templates are English; Indonesian TTS voice support is available, but full Indonesian script localization remains unfinished.
 - Source URLs are references, not proof that claims have been checked. Factual claims must be verified against primary or reputable sources before publishing.
 - Mythology and folklore are labelled as traditional accounts, not automatically as documented history.
 - Image/video generation models are not yet installed or running.
@@ -54,7 +54,7 @@ These tests cover request validation and render filename/clip-count constraints.
 
 ## Native stickman storyboard renderer
 
-The Python worker includes an authenticated asynchronous `POST /v1/render/storyboard` job endpoint, `GET /v1/jobs/{job_id}` status polling, and authenticated MP4 download. It creates original procedural stickman scene cards with Pillow, optionally synthesizes English narration with local eSpeak NG, and encodes a vertical MP4 with FFmpeg. This is a deterministic storyboard/slideshow renderer, not neural image generation or character animation. No background music is bundled. Jobs and status files persist under `WORK_DIR`; production must mount durable storage there.
+The Python worker includes an authenticated asynchronous `POST /v1/render/storyboard` job endpoint, `GET /v1/jobs/{job_id}` status polling, and authenticated MP4 download. It creates original procedural stickman scene cards with Pillow, optionally synthesizes Indonesian (`id`) or English narration with local eSpeak NG, and encodes a vertical MP4 with FFmpeg. This is a deterministic storyboard/slideshow renderer, not neural image generation or character animation. No background music is bundled. Jobs and status files persist under `WORK_DIR`; production must mount durable storage there.
 
 The worker image installs Pillow, FFmpeg, DejaVu fonts, and eSpeak NG. Contract and integration tests cover request validation, the generated 720×1280 scene frames, authenticated asynchronous rendering, local voice-over, status polling, and MP4 download. Run them from `workers/python-engine`:
 
