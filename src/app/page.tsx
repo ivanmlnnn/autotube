@@ -77,6 +77,7 @@ export default function Home() {
   const [drafts, setDrafts] = useState<Story[]>([]);
   const [loading, setLoading] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const [researching, setResearching] = useState(false);
   const [renderedVideoUrl, setRenderedVideoUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<"story" | "storyboard" | "qc">("story");
@@ -134,6 +135,36 @@ export default function Home() {
     const next = [story, ...drafts.filter((item) => item.id !== story.id)].slice(0, 30);
     persist(next);
     setNotice("Draft disimpan di perangkat ini.");
+  }
+
+  async function findSources() {
+    if (topic.trim().length < 8) {
+      setNotice("Masukkan topik minimal 8 karakter sebelum mencari sumber.");
+      return;
+    }
+    setResearching(true);
+    setNotice("Mencari referensi awal dari Wikipedia...");
+    try {
+      const response = await fetch("/api/studio/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: topic.trim(), category }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Pencarian sumber gagal.");
+      const sources = Array.isArray(data.sources) ? data.sources as Array<{ title: string; excerpt: string; url: string; language: string }> : [];
+      if (sources.length === 0) throw new Error("Belum ditemukan sumber awal. Coba istilah yang lebih spesifik.");
+      const notes = sources.map((source, index) =>
+        `[LEAD ONLY ${index + 1}] ${source.title} (${source.language})\n${source.excerpt}\n${source.url}`
+      ).join("\n\n");
+      setSourceNotes((current) => [current.trim(), notes].filter(Boolean).join("\n\n"));
+      setSourceUrls((current) => Array.from(new Set([...current.split(/\r?\n/).map((url) => url.trim()).filter(Boolean), ...sources.map((source) => source.url)])).slice(0, 5).join("\n"));
+      setNotice(`Ditemukan ${sources.length} referensi awal. Belum terverifikasi—cocokkan dengan sumber primer sebelum membuat video fakta.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Pencarian sumber gagal.");
+    } finally {
+      setResearching(false);
+    }
   }
 
   async function renderVideo() {
@@ -238,7 +269,7 @@ export default function Home() {
             <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
             <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
-          <label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label>
+          <div className="section-head"><label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label><button className="secondary" onClick={findSources} disabled={researching}>{researching ? "Searching sources..." : "Find source leads"}</button></div>
           <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Paste verified dates, names, evidence, disputed claims and context..." rows={3} maxLength={5000} />
           <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
           <textarea id="sourceUrls" value={sourceUrls} onChange={(event) => setSourceUrls(event.target.value)} placeholder="https://museum-or-university.example/source" rows={2} />
