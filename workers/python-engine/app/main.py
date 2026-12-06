@@ -101,6 +101,7 @@ def health():
         "service": "ivtech-native-production-engine",
         "version": APP_VERSION,
         "ffmpeg": shutil.which("ffmpeg") is not None,
+        "blender": shutil.which(os.getenv("BLENDER_BIN", "blender")) is not None,
         "model_runtime": "not configured",
         "external_generation_apis": False,
         "protected_routes_configured": bool(API_TOKEN),
