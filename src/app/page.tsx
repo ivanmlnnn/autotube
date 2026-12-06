@@ -184,6 +184,11 @@ export default function Home() {
           scenes: story.scenes.map((scene) => ({
             caption: scene.caption || scene.action,
             narration: scene.narration,
+            action: scene.action,
+            visualPrompt: scene.visualPrompt,
+            sound: scene.sound,
+            start: scene.start,
+            duration: scene.duration,
           })),
         }),
       });
@@ -191,7 +196,7 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
       setNotice("Render masuk antrean. Mesin produksi native sedang membuat video...");
       let completed = false;
-      for (let attempt = 0; attempt < 150; attempt += 1) {
+      for (let attempt = 0; attempt < 900; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const statusResponse = await fetch(`/api/studio/render/${data.jobId}/status`, { cache: "no-store" });
         const statusData = await statusResponse.json();
@@ -276,7 +281,7 @@ export default function Home() {
           <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
           <textarea id="sourceUrls" value={sourceUrls} onChange={(event) => setSourceUrls(event.target.value)} placeholder="https://museum-or-university.example/source" rows={2} />
           <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Generate story & storyboard"}</button>
-          <p className="muted helper">Engine mode: native rule-based story structure. It does not call external AI generation APIs. Factual claims still require source research and review.</p>
+          <p className="muted helper">Story planning uses a native rule-based engine. Procedural Blender rendering is self-hosted; no external video-generation API is called. Factual claims still require source research and review.</p>
           {notice && <p className="notice" role="status">{notice}</p>}
         </article>
 
@@ -286,13 +291,13 @@ export default function Home() {
             {[
               ["01", "Story engine", "Generate hook, narration and story beats."],
               ["02", "Storyboard", "Build six timed scenes with visual direction."],
-              ["03", "Asset generation", "Next milestone: local/open-weight image and motion models."],
-              ["04", "Voice & sound", "Local eSpeak NG voice options include Indonesian and English; script localization and licensed music are still pending."],
-              ["05", "Render worker", "Async Python + FFmpeg MP4 pipeline with status polling and download proxy."],
+              ["03", "3D scene assembly", "Procedural 3D characters and props; rich story-specific environments and open-weight motion models remain next milestones."],
+              ["04", "Voice & sound", "Local eSpeak NG narration is muxed into 3D renders; this is a robotic fallback, not natural neural Indonesian speech. Licensed music and designed SFX remain pending."],
+              ["05", "3D render worker", "Blender 3D scene, timed character acting, camera reframing, scene captions and MP4 export."],
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
           </div>
-          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted worker must still be deployed and connected with private environment variables. Neural image/video generation is not installed.</p></div>
+          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The current 3D renderer is procedural, not a neural video model; rich environments, natural neural TTS, sound design and YouTube publishing remain unfinished.</p></div>
         </article>
       </section>
 
@@ -306,7 +311,7 @@ export default function Home() {
           <button className="secondary" onClick={exportStory}>Export JSON</button>
           <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
           <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
-          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Rendering MP4..." : "Render storyboard MP4"}</button>
+          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Rendering MP4..." : "Render 3D MP4"}</button>
         </div>
         {renderedVideoUrl && <div className="story-highlight"><strong>MP4 render ready</strong><p><a href={renderedVideoUrl}>Download rendered video</a></p></div>}
         <div className="tabs">
