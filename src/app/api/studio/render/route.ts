@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
   try {
     const endpoint = RENDER_MODE === "3d" ? "/v1/render/3d" : "/v1/render/storyboard";
     const renderPayload = RENDER_MODE === "3d"
-      ? { job_id: jobId, title, duration_seconds: Math.min(duration, 60), fps: 24, scenes: safeScenes.map((scene) => ({ caption: scene!.caption, narration: scene!.narration, action: scene!.action, visual_prompt: scene!.visualPrompt, sound: scene!.sound, start: scene!.start, duration: scene!.duration })) }
+      ? { job_id: jobId, title, duration_seconds: Math.min(duration, 60), fps: 24, voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us", scenes: safeScenes.map((scene) => ({ caption: scene!.caption, narration: scene!.narration, action: scene!.action, visual_prompt: scene!.visualPrompt, sound: scene!.sound, start: scene!.start, duration: scene!.duration })) }
       : { job_id: jobId, title, scenes: safeScenes, duration_seconds: duration, width: 720, height: 1280, fps: 24, voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us" };
     const upstream = await fetch(`${WORKER_URL}${endpoint}`, {
       method: "POST",
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       jobId,
       renderType: RENDER_MODE === "3d" ? "procedural_3d_stickman" : result.render_type,
-      audio: RENDER_MODE === "3d" ? "not_yet_integrated" : result.audio,
+      audio: result.audio ?? (RENDER_MODE === "3d" ? "not_yet_integrated" : "none"),
       bytes: result.bytes,
       downloadUrl: `/api/studio/render/${jobId}`,
     }, { headers: { "Cache-Control": "no-store" } });
