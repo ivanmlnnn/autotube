@@ -184,6 +184,11 @@ export default function Home() {
           scenes: story.scenes.map((scene) => ({
             caption: scene.caption || scene.action,
             narration: scene.narration,
+            action: scene.action,
+            visualPrompt: scene.visualPrompt,
+            sound: scene.sound,
+            start: scene.start,
+            duration: scene.duration,
           })),
         }),
       });
@@ -191,7 +196,7 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
       setNotice("Render masuk antrean. Mesin produksi native sedang membuat video...");
       let completed = false;
-      for (let attempt = 0; attempt < 150; attempt += 1) {
+      for (let attempt = 0; attempt < 900; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const statusResponse = await fetch(`/api/studio/render/${data.jobId}/status`, { cache: "no-store" });
         const statusData = await statusResponse.json();
