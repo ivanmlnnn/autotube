@@ -127,6 +127,83 @@ def add_text(body, location, size, mat, name):
     return obj
 
 
+def _scene_prop_objects(text: str, index: int, dark, cyan):
+    """Create a small story-relevant set piece from scene keywords."""
+    words = text.lower()
+    objects = []
+    x = 2.35 if index % 2 == 0 else -2.35
+    y = 1.15
+
+    def cube(name, location, scale, mat):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.data.materials.append(mat)
+        bevel = obj.modifiers.new("Soft story prop edges", "BEVEL")
+        bevel.width = 0.08
+        bevel.segments = 2
+        objects.append(obj)
+        return obj
+
+    def cone(name, location, radius, depth, mat, vertices=8):
+        bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=0.0, depth=depth, location=location)
+        obj = bpy.context.object
+        obj.name = name
+        obj.data.materials.append(mat)
+        objects.append(obj)
+        return obj
+
+    if any(word in words for word in ("house", "home", "rumah", "village", "desa")):
+        cube(f"StoryHouse_{index}", (x, y, 0.75), (1.35, 0.8, 1.5), dark)
+        cone(f"StoryRoof_{index}", (x, y, 1.75), 1.0, 0.9, cyan, 4)
+    elif any(word in words for word in ("car", "vehicle", "mobil", "bus", "truck", "kendaraan")):
+        cube(f"StoryVehicle_{index}", (x, y, 0.58), (1.55, 0.72, 0.58), cyan)
+        for wheel_x in (x - 0.48, x + 0.48):
+            for wheel_y in (y - 0.4, y + 0.4):
+                bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.07, location=(wheel_x, wheel_y, 0.23), rotation=(math.radians(90), 0, 0))
+                wheel = bpy.context.object
+                wheel.name = f"StoryWheel_{index}"
+                wheel.data.materials.append(dark)
+                objects.append(wheel)
+    elif any(word in words for word in ("tree", "forest", "jungle", "pohon", "hutan")):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.16, depth=1.4, location=(x, y, 0.72))
+        trunk = bpy.context.object
+        trunk.name = f"StoryTreeTrunk_{index}"
+        trunk.data.materials.append(dark)
+        objects.append(trunk)
+        objects.append(uv_sphere(f"StoryTreeCanopy_{index}", (x, y, 1.75), (0.72, 0.62, 0.78), cyan))
+    elif any(word in words for word in ("pyramid", "temple", "candi", "piramida", "monument", "monumen")):
+        cube(f"StoryMonumentBase_{index}", (x, y, 0.38), (1.55, 1.0, 0.7), dark)
+        cone(f"StoryMonumentTop_{index}", (x, y, 1.3), 0.9, 1.5, cyan, 4)
+    elif any(word in words for word in ("mountain", "volcano", "gunung", "mount")):
+        cone(f"StoryMountain_{index}", (x, y, 1.1), 1.35, 2.3, dark, 6)
+        cone(f"StoryPeak_{index}", (x, y, 1.95), 0.52, 0.75, cyan, 6)
+    elif any(word in words for word in ("boat", "ship", "kapal", "perahu")):
+        cube(f"StoryBoatHull_{index}", (x, y, 0.35), (1.7, 0.55, 0.35), dark)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.06, depth=1.7, location=(x, y, 1.15))
+        mast = bpy.context.object
+        mast.name = f"StoryBoatMast_{index}"
+        mast.data.materials.append(cyan)
+        objects.append(mast)
+        cone(f"StoryBoatSail_{index}", (x + 0.28, y, 1.25), 0.62, 1.2, cyan, 3)
+    elif any(word in words for word in ("fire", "flame", "api", "kebakaran")):
+        fire_mat = material(f"StoryFire_{index}", (1.0, 0.22, 0.035), roughness=0.35, emission=2.0)
+        objects.append(uv_sphere(f"StoryFireCore_{index}", (x, y, 0.8), (0.45, 0.45, 0.75), fire_mat))
+        cone(f"StoryFireFlame_{index}", (x, y, 1.45), 0.42, 1.1, fire_mat, 8)
+    return objects
+
+
+def _key_scene_visibility(objects, start_frame: int, end_frame: int):
+    for obj in objects:
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=1)
+        obj.hide_render = False
+        obj.keyframe_insert(data_path="hide_render", frame=start_frame)
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=end_frame + 1)
+
+
 def main():
     args = parse_args()
     story_data = {}
@@ -197,12 +274,10 @@ def main():
             caption = str(beat.get("caption") or beat.get("narration") or beat.get("action") or "").strip()
             if caption:
                 caption_obj = add_text(caption[:72], (-3.0, -1.15, 0.36), 0.15, cyan, f"Story beat {index + 1}")
-                caption_obj.hide_render = True
-                caption_obj.keyframe_insert(data_path="hide_render", frame=1)
-                caption_obj.hide_render = False
-                caption_obj.keyframe_insert(data_path="hide_render", frame=start_frame)
-                caption_obj.hide_render = True
-                caption_obj.keyframe_insert(data_path="hide_render", frame=min(total_frames, end_frame + 1))
+                _key_scene_visibility([caption_obj], start_frame, end_frame)
+            visual_context = " ".join(str(beat.get(key) or "") for key in ("action", "visual_prompt", "caption"))
+            props = _scene_prop_objects(visual_context, index, dark, cyan)
+            _key_scene_visibility(props, start_frame, end_frame)
     else:
         story_scenes = [{"caption": args.title, "action": "The two characters meet"}]
 
