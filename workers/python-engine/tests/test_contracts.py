@@ -61,6 +61,15 @@ class RequestContractTests(unittest.TestCase):
         self.assertEqual(request.voice, "en-gb")
         self.assertEqual(request.scenes[0].narration, "Line 0")
 
+    def test_storyboard_request_accepts_indonesian_voice(self):
+        request = StoryboardRenderRequest(
+            job_id="job_123456",
+            title="Cerita pendek",
+            scenes=[{"caption": f"Adegan {i}", "narration": f"Narasi adegan {i}"} for i in range(4)],
+            voice="id",
+        )
+        self.assertEqual(request.voice, "id")
+
     def test_storyboard_request_rejects_unlisted_voice(self):
         with self.assertRaises(ValidationError):
             StoryboardRenderRequest(
