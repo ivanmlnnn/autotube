@@ -70,6 +70,7 @@ jobs:
           assert data["protected_routes_configured"] is True, data
           PY
           JOB_ID="smoke$(date +%s)"
+          export JOB_ID
           python - <<'PY'
           import json, os
           scenes = [
