@@ -78,7 +78,7 @@ def build_character(prefix, x, body_mat, joint_mat):
     # A reusable stylized 3D stick figure assembled from rig-like articulated parts.
     root = bpy.data.objects.new(prefix + "_root", None)
     bpy.context.collection.objects.link(root)
-    root.location.x = x
+    root.location.x = 0.0
     parts = []
 
     def parent(obj):
@@ -176,7 +176,9 @@ def main():
     title.name = "Episode title"
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if hasattr(scene, "eevee") is False else "BLENDER_EEVEE"
+    engine_items = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1920
     scene.render.resolution_percentage = 50  # preview-friendly default; raise to 100 for final
@@ -204,12 +206,6 @@ def main():
         key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
         key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
         key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
-
-    for obj in scene.objects:
-        if obj.animation_data and obj.animation_data.action:
-            for fc in obj.animation_data.action.fcurves:
-                for keyframe in fc.keyframe_points:
-                    keyframe.interpolation = "BEZIER"
 
     scene.render.resolution_percentage = 100
     bpy.ops.render.render(animation=True)
