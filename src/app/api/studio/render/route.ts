@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
         width: 720,
         height: 1280,
         fps: 24,
-        voice: voice === "en-gb" || voice === "en-au" ? voice : "en-us",
+        voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us",
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(310_000),
