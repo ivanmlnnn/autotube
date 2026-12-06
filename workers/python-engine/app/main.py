@@ -75,6 +75,7 @@ class BlenderRenderRequest(BaseModel):
     title: str = Field(default="IVTECH STORY", min_length=3, max_length=120)
     duration_seconds: int = Field(default=12, ge=5, le=60)
     fps: int = Field(default=24, ge=12, le=30)
+    resolution_percentage: int = Field(default=100, ge=20, le=100, multiple_of=5)
 
 
 class RenderRequest(BaseModel):
@@ -315,7 +316,7 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
         output = (job_dir / "animation.mp4").resolve()
         if WORK_DIR.resolve() not in output.parents:
             raise RuntimeError("Invalid render output path")
-        command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps)]
+        command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps), "--resolution-percentage", str(request.resolution_percentage)]
         result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
         if result.returncode or not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError("Blender render failed: " + (result.stderr or result.stdout)[-2500:])

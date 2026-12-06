@@ -1,6 +1,11 @@
 name: Publish AUTOTUBE render engine
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/python-engine/**"
+      - ".github/workflows/publish-engine.yml"
   push:
     branches: [main]
     paths:
@@ -17,7 +22,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local Blender image
+        run: |
+          docker buildx build --load \
+            --tag ivtech-autotube-engine:smoke \
+            --file workers/python-engine/Dockerfile.blender \
+            workers/python-engine
+
+      - name: Smoke test authenticated Blender MP4 render
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/autotube-jobs"
+          TOKEN="$(openssl rand -hex 32)"
+          docker run --detach --name autotube-engine-smoke \
+            --publish 127.0.0.1:8080:8080 \
+            --env ENGINE_API_TOKEN="$TOKEN" \
+            --env WORK_DIR=/data/jobs \
+            --volume "$RUNNER_TEMP/autotube-jobs:/data/jobs" \
+            ivtech-autotube-engine:smoke
+
+          cleanup() { docker logs autotube-engine-smoke || true; docker rm -f autotube-engine-smoke >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/health > "$RUNNER_TEMP/health.json"; then break; fi
+            sleep 2
+          done
+          cp "$RUNNER_TEMP/health.json" /tmp/health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path("/tmp/health.json").read_text())
+          assert data["ok"] is True, data
+          assert data["blender"] is True, data
+          assert data["ffmpeg"] is True, data
+          assert data["protected_routes_configured"] is True, data
+          PY
+          JOB_ID="smoke$(date +%s)"
+          curl --fail --silent --show-error \
+            -H "Content-Type: application/json" \
+            -H "X-Engine-Token: $TOKEN" \
+            -d "{\"job_id\":\"$JOB_ID\",\"title\":\"AUTOTUBE smoke test\",\"duration_seconds\":5,\"fps\":12,\"resolution_percentage\":20}" \
+            http://127.0.0.1:8080/v1/render/3d > "$RUNNER_TEMP/submit.json"
+
+          for attempt in $(seq 1 180); do
+            curl --fail --silent -H "X-Engine-Token: $TOKEN" \
+              "http://127.0.0.1:8080/v1/jobs/$JOB_ID" > "$RUNNER_TEMP/status.json"
+            STATUS="$(python -c "import json,os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'status.json')))['status'])")"
+            if [ "$STATUS" = "completed" ]; then break; fi
+            if [ "$STATUS" = "failed" ]; then cat "$RUNNER_TEMP/status.json"; exit 1; fi
+            sleep 2
+          done
+          test "$(python -c "import json,os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'status.json')))['status'])")" = "completed"
+          curl --fail --silent --show-error -H "X-Engine-Token: $TOKEN" \
+            "http://127.0.0.1:8080/v1/jobs/$JOB_ID/3d" \
+            --output "$RUNNER_TEMP/autotube-smoke.mp4"
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=codec_name,width,height \
+            -show_entries format=duration,size \
+            -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/probe.json"
+          cp "$RUNNER_TEMP/probe.json" /tmp/probe.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("/tmp/probe.json").read_text())
+          s=p["streams"][0]
+          assert s["codec_name"] == "h264", s
+          assert (s["width"], s["height"]) == (216, 384), s
+          assert float(p["format"]["duration"]) >= 4.5, p
+          assert int(p["format"]["size"]) > 1024, p
+          print("AUTOTUBE_BLENDER_SMOKE_OK", json.dumps(p))
+          PY
+
   publish:
+    if: github.event_name != 'pull_request'
+    needs: build-and-smoke-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,7 +123,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and publish
+      - name: Build and publish tested image
         uses: docker/build-push-action@v6
         with:
           context: workers/python-engine
