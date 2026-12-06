@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import uuid
+import wave
 from pathlib import Path
 from typing import Literal
 
@@ -54,6 +55,7 @@ class StoryPlan(BaseModel):
 
 class StoryboardScene(BaseModel):
     caption: str = Field(min_length=1, max_length=240)
+    narration: str = Field(default="", max_length=700)
 
 
 class StoryboardRenderRequest(BaseModel):
@@ -64,6 +66,7 @@ class StoryboardRenderRequest(BaseModel):
     width: int = Field(default=720, ge=360, le=1080)
     height: int = Field(default=1280, ge=640, le=1920)
     fps: int = Field(default=24, ge=12, le=30)
+    voice: Literal["en-us", "en-gb", "en-au"] = "en-us"
 
 
 class RenderRequest(BaseModel):
@@ -162,6 +165,54 @@ def plan_story(request: PlanRequest, x_engine_token: str | None = Header(default
     )
 
 
+def _concat_manifest(paths: list[Path], durations: list[float] | None = None) -> str:
+    lines: list[str] = []
+    for index, path in enumerate(paths):
+        safe_path = path.as_posix().replace("'", "'\\''")
+        lines.append(f"file '{safe_path}'\n")
+        if durations is not None:
+            lines.append(f"duration {durations[index]:.4f}\n")
+    if durations is not None and paths:
+        safe_path = paths[-1].as_posix().replace("'", "'\\''")
+        lines.append(f"file '{safe_path}'\n")
+    return "".join(lines)
+
+
+def _make_voiceover(job_dir: Path, scenes: list[StoryboardScene], voice: str) -> Path | None:
+    if not any(scene.narration.strip() for scene in scenes):
+        return None
+    espeak = shutil.which("espeak-ng")
+    if not espeak:
+        raise HTTPException(status_code=503, detail="Local voice engine espeak-ng is not installed")
+    audio_parts: list[Path] = []
+    params = None
+    for index, scene in enumerate(scenes, start=1):
+        text = scene.narration.strip()
+        if not text:
+            continue
+        wav_path = job_dir / f"voice-{index:02d}.wav"
+        result = subprocess.run(
+            [espeak, "-v", voice, "-s", "165", "-w", str(wav_path), text],
+            capture_output=True, text=True, timeout=45, check=False,
+        )
+        if result.returncode or not wav_path.is_file():
+            raise HTTPException(status_code=422, detail="Local voice synthesis failed")
+        with wave.open(str(wav_path), "rb") as source:
+            current = source.getparams()
+            if params is None:
+                params = current
+            elif current[:3] != params[:3]:
+                raise HTTPException(status_code=422, detail="Voice engine returned incompatible audio formats")
+        audio_parts.append(wav_path)
+    combined = job_dir / "voiceover.wav"
+    with wave.open(str(combined), "wb") as target:
+        target.setparams(params)
+        for audio_path in audio_parts:
+            with wave.open(str(audio_path), "rb") as source:
+                target.writeframes(source.readframes(source.getnframes()))
+    return combined
+
+
 @app.post("/v1/render/storyboard")
 def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | None = Header(default=None)):
     authorize(x_engine_token)
@@ -175,32 +226,37 @@ def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | No
     job_dir.mkdir(parents=True, exist_ok=True)
     try:
         frames = create_storyboard_frames(
-            job_dir,
-            request.title,
-            [scene.model_dump() for scene in request.scenes],
+            job_dir, request.title, [scene.model_dump() for scene in request.scenes],
         )
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=422, detail=f"Could not create storyboard frames: {error}")
     list_file = job_dir / "storyboard.txt"
     output = job_dir / "storyboard.mp4"
     seconds_per_scene = request.duration_seconds / len(frames)
-    def quote_concat_path(path: Path) -> str:
-        return path.as_posix().replace("'", "'\\''")
-    entries = []
-    for frame in frames:
-        entries.append(f"file '{quote_concat_path(frame)}'\\n")
-        entries.append(f"duration {seconds_per_scene:.4f}\\n")
-    entries.append(f"file '{quote_concat_path(frames[-1])}'\\n")
-    list_file.write_text("".join(entries), encoding="utf-8")
-    command = [
-        ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0",
-        "-i", str(list_file), "-t", str(request.duration_seconds),
+    list_file.write_text(
+        _concat_manifest(frames, [seconds_per_scene] * len(frames)),
+        encoding="utf-8",
+    )
+    voiceover = _make_voiceover(job_dir, request.scenes, request.voice)
+    command = [ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file)]
+    if voiceover:
+        command.extend(["-i", str(voiceover)])
+    command.extend([
+        "-t", str(request.duration_seconds),
         "-vf",
         f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
         f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p",
-        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        "-movflags", "+faststart", str(output),
-    ]
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+    ])
+    if voiceover:
+        command.extend([
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-af", f"apad,atrim=0:{request.duration_seconds}",
+            "-c:a", "aac", "-b:a", "128k",
+        ])
+    else:
+        command.append("-an")
+    command.extend(["-movflags", "+faststart", str(output)])
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
     except subprocess.TimeoutExpired:
@@ -208,13 +264,11 @@ def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | No
     if result.returncode or not output.is_file() or output.stat().st_size == 0:
         raise HTTPException(status_code=422, detail={"message": "Storyboard render failed", "stderr": result.stderr[-2500:]})
     return {
-        "ok": True,
-        "job_id": request.job_id,
+        "ok": True, "job_id": request.job_id,
         "render_type": "procedural_stickman_storyboard",
-        "audio": "none",
+        "audio": "local_espeak_ng_tts" if voiceover else "none",
         "model_generated_visuals": False,
-        "output_path": str(output),
-        "bytes": output.stat().st_size,
+        "output_path": str(output), "bytes": output.stat().st_size,
         "duration_seconds": request.duration_seconds,
     }
 
