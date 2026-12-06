@@ -179,7 +179,18 @@ def main():
     scene = bpy.context.scene
     engine_items = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
     available_engines = {item.identifier for item in engine_items}
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    preferred_engine = os.getenv("IVTECH_RENDER_ENGINE")
+    if preferred_engine:
+        if preferred_engine not in available_engines:
+            raise RuntimeError(f"Requested Blender render engine is unavailable: {preferred_engine}")
+        scene.render.engine = preferred_engine
+    else:
+        scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    if scene.render.engine == "BLENDER_WORKBENCH":
+        scene.display.shading.light = "STUDIO"
+        scene.display.shading.color_type = "MATERIAL"
+        scene.display.shading.show_shadows = True
+        scene.display.shading.show_cavity = True
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1920
     scene.render.resolution_percentage = args.resolution_percentage
