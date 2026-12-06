@@ -179,17 +179,23 @@ def _concat_manifest(paths: list[Path], durations: list[float] | None = None) ->
     return "".join(lines)
 
 
-def _make_voiceover(job_dir: Path, scenes: list[StoryboardScene], voice: str) -> Path | None:
+def _make_voiceover(
+    job_dir: Path,
+    scenes: list[StoryboardScene],
+    voice: str,
+    total_duration: int,
+) -> Path | None:
     if not any(scene.narration.strip() for scene in scenes):
         return None
     espeak = shutil.which("espeak-ng")
     if not espeak:
-        raise HTTPException(status_code=503, detail="Local voice engine espeak-ng is not installed")
-    audio_parts: list[Path] = []
+        raise RuntimeError("Local voice engine espeak-ng is not installed")
+    audio_by_scene: list[Path | None] = []
     params = None
     for index, scene in enumerate(scenes, start=1):
         text = scene.narration.strip()
         if not text:
+            audio_by_scene.append(None)
             continue
         wav_path = job_dir / f"voice-{index:02d}.wav"
         result = subprocess.run(
@@ -197,22 +203,33 @@ def _make_voiceover(job_dir: Path, scenes: list[StoryboardScene], voice: str) ->
             capture_output=True, text=True, timeout=45, check=False,
         )
         if result.returncode or not wav_path.is_file():
-            raise HTTPException(status_code=422, detail="Local voice synthesis failed")
+            raise RuntimeError("Local voice synthesis failed")
         with wave.open(str(wav_path), "rb") as source:
             current = source.getparams()
             if params is None:
                 params = current
             elif current[:3] != params[:3]:
-                raise HTTPException(status_code=422, detail="Voice engine returned incompatible audio formats")
-        audio_parts.append(wav_path)
+                raise RuntimeError("Voice engine returned incompatible audio formats")
+        audio_by_scene.append(wav_path)
+    if params is None:
+        return None
     combined = job_dir / "voiceover.wav"
+    segment_seconds = total_duration / len(scenes)
     with wave.open(str(combined), "wb") as target:
         target.setparams(params)
-        for audio_path in audio_parts:
-            with wave.open(str(audio_path), "rb") as source:
-                target.writeframes(source.readframes(source.getnframes()))
+        bytes_per_frame = params.nchannels * params.sampwidth
+        for audio_path in audio_by_scene:
+            speech_frames = 0
+            if audio_path:
+                with wave.open(str(audio_path), "rb") as source:
+                    frames = source.readframes(source.getnframes())
+                    speech_frames = len(frames) // bytes_per_frame
+                    target.writeframes(frames)
+            target_frames = int(params.framerate * segment_seconds)
+            silence_frames = max(0, target_frames - speech_frames)
+            if silence_frames:
+                target.writeframes(b"\x00" * silence_frames * bytes_per_frame)
     return combined
-
 
 def _write_job_status(job_dir: Path, status: dict) -> None:
     status_path = job_dir / "status.json"
@@ -235,7 +252,7 @@ def _render_storyboard_job(request: StoryboardRenderRequest, job_dir: Path) -> d
         _concat_manifest(frames, [seconds_per_scene] * len(frames)),
         encoding="utf-8",
     )
-    voiceover = _make_voiceover(job_dir, request.scenes, request.voice)
+    voiceover = _make_voiceover(job_dir, request.scenes, request.voice, request.duration_seconds)
     command = [ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file)]
     if voiceover:
         command.extend(["-i", str(voiceover)])
