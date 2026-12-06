@@ -25,6 +25,7 @@ def parse_args():
     parser.add_argument("--duration", type=float, default=12.0)
     parser.add_argument("--title", default="IVTECH STORY")
     parser.add_argument("--fps", type=int, default=24)
+    parser.add_argument("--resolution-percentage", type=int, default=100, choices=[20, 25, 50, 75, 100])
     return parser.parse_args(argv)
 
 
@@ -181,7 +182,7 @@ def main():
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 1920
-    scene.render.resolution_percentage = 50  # preview-friendly default; raise to 100 for final
+    scene.render.resolution_percentage = args.resolution_percentage
     scene.render.fps = args.fps
     scene.frame_start = 1
     scene.frame_end = max(2, int(args.duration * args.fps))
@@ -207,7 +208,6 @@ def main():
         key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
         key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
 
-    scene.render.resolution_percentage = 100
     bpy.ops.render.render(animation=True)
     if not output.is_file() or output.stat().st_size < 1024:
         raise RuntimeError("Blender did not produce a valid video file")
