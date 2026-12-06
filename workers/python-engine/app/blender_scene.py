@@ -140,6 +140,8 @@ def animate_expression(prefix: str, action: str, frame: int):
     mouth.keyframe_insert(data_path="scale", frame=frame)
     if brow_l and brow_r:
         tilt = 0.18 if surprised or worried else -0.12 if happy else 0.0
+        brow_l.rotation_mode = "XYZ"
+        brow_r.rotation_mode = "XYZ"
         brow_l.rotation_euler.y = tilt
         brow_r.rotation_euler.y = -tilt
         brow_l.keyframe_insert(data_path="rotation_euler", frame=frame)
