@@ -1,0 +1,44 @@
+name: Publish AUTOTUBE render engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/python-engine/**"
+      - ".github/workflows/publish-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: autotube-engine-image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish
+        uses: docker/build-push-action@v6
+        with:
+          context: workers/python-engine
+          file: workers/python-engine/Dockerfile.blender
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/autotube-engine:latest
+            ghcr.io/${{ github.repository_owner }}/autotube-engine:${{ github.sha }}
