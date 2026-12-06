@@ -157,8 +157,24 @@ export default function Home() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
+      setNotice("Render masuk antrean. Sedang membuat video dan voice-over...");
+      let completed = false;
+      for (let attempt = 0; attempt < 150; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const statusResponse = await fetch(`/api/studio/render/${data.jobId}/status`, { cache: "no-store" });
+        const statusData = await statusResponse.json();
+        if (!statusResponse.ok) throw new Error(statusData.error || "Tidak bisa memeriksa status render.");
+        if (statusData.status === "completed") {
+          completed = true;
+          break;
+        }
+        if (statusData.status === "failed") {
+          throw new Error(statusData.error || "Render gagal di worker.");
+        }
+      }
+      if (!completed) throw new Error("Render masih berjalan. Coba periksa kembali beberapa saat lagi.");
       setRenderedVideoUrl(data.downloadUrl as string);
-      setNotice("MP4 berhasil dirender. Unduh untuk pemeriksaan sebelum publikasi.");
+      setNotice("MP4 berhasil dirender. Unduh dan periksa sebelum publikasi.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Gagal merender MP4.");
     } finally {
