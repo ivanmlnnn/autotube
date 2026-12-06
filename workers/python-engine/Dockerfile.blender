@@ -1,0 +1,13 @@
+# Optional 3D-capable worker image. Blender is installed locally in this container;
+# no hosted image/video generation API is used.
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    blender ffmpeg fonts-dejavu-core espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+ENV PORT=8080 PYTHONUNBUFFERED=1 BLENDER_BIN=/usr/bin/blender
+EXPOSE 8080
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
