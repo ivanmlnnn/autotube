@@ -75,6 +75,7 @@ class BlenderRenderRequest(BaseModel):
     title: str = Field(default="IVTECH STORY", min_length=3, max_length=120)
     duration_seconds: int = Field(default=12, ge=5, le=60)
     fps: int = Field(default=24, ge=12, le=30)
+    resolution_percentage: int = Field(default=100, ge=20, le=100, multiple_of=5)
 
 
 class RenderRequest(BaseModel):
