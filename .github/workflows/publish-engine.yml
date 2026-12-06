@@ -101,16 +101,27 @@ jobs:
           curl --fail --silent --show-error -H "X-Engine-Token: $TOKEN" \
             "http://127.0.0.1:8080/v1/jobs/$JOB_ID/3d" \
             --output "$RUNNER_TEMP/autotube-smoke.mp4"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          status=json.loads(Path(os.path.join(os.environ["RUNNER_TEMP"],"status.json")).read_text())
+          assert status["audio"] == "local_espeak_ng_tts", status
+          PY
           ffprobe -v error -select_streams v:0 \
             -show_entries stream=codec_name,width,height \
             -show_entries format=duration,size \
             -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/probe.json"
+          ffprobe -v error -select_streams a:0 \
+            -show_entries stream=codec_name \
+            -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/audio-probe.json"
           cp "$RUNNER_TEMP/probe.json" /tmp/probe.json
           python - <<'PY'
           import json
           from pathlib import Path
           p=json.loads(Path("/tmp/probe.json").read_text())
+          audio=json.loads(Path(os.path.join(os.environ["RUNNER_TEMP"],"audio-probe.json")).read_text())
           s=p["streams"][0]
+          assert audio["streams"][0]["codec_name"] == "aac", audio
           assert s["codec_name"] == "h264", s
           assert (s["width"], s["height"]) == (216, 384), s
           assert float(p["format"]["duration"]) >= 4.5, p
