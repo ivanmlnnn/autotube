@@ -1,0 +1,222 @@
+"""Procedural 3D stickman short renderer for Blender background mode.
+
+Usage:
+  blender -b --python app/blender_scene.py -- --output /data/jobs/demo.mp4 --duration 12 --title "The Lost Key"
+
+This is an original, deterministic 3D scene generator. It does not call hosted
+image/video generation APIs. Blender must be installed on the worker.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--duration", type=float, default=12.0)
+    parser.add_argument("--title", default="IVTECH STORY")
+    parser.add_argument("--fps", type=int, default=24)
+    return parser.parse_args(argv)
+
+
+def material(name, color, metallic=0.0, roughness=0.65, emission=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if emission:
+        bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = emission
+    return mat
+
+
+def uv_sphere(name, location, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    obj.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return obj
+
+
+def cylinder_between(name, a, b, radius, mat):
+    a, b = Vector(a), Vector(b)
+    direction = b - a
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=direction.length,
+                                        location=(a + b) / 2)
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = direction.to_track_quat("Z", "Y")
+    obj.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    bevel = obj.modifiers.new("Soft edges", "BEVEL")
+    bevel.width = radius * 0.35
+    bevel.segments = 2
+    return obj
+
+
+def key_rotation(obj, frame, rotation):
+    obj.rotation_euler = rotation
+    obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+
+def build_character(prefix, x, body_mat, joint_mat):
+    # A reusable stylized 3D stick figure assembled from rig-like articulated parts.
+    root = bpy.data.objects.new(prefix + "_root", None)
+    bpy.context.collection.objects.link(root)
+    root.location.x = x
+    parts = []
+
+    def parent(obj):
+        obj.parent = root
+        parts.append(obj)
+        return obj
+
+    parent(uv_sphere(prefix + "_head", (x, 0, 2.35), (0.34, 0.34, 0.38), body_mat))
+    parent(cylinder_between(prefix + "_torso", (x, 0, 1.15), (x, 0, 2.02), 0.105, body_mat))
+    parent(uv_sphere(prefix + "_hip", (x, 0, 1.12), (0.18, 0.14, 0.16), joint_mat))
+    # Eyes face the camera at y=-.
+    parent(uv_sphere(prefix + "_eyeL", (x - 0.12, -0.292, 2.42), (0.045, 0.025, 0.055), joint_mat))
+    parent(uv_sphere(prefix + "_eyeR", (x + 0.12, -0.292, 2.42), (0.045, 0.025, 0.055), joint_mat))
+
+    limbs = {}
+    limbs["armL"] = parent(cylinder_between(prefix + "_armL", (x - .12, 0, 1.94), (x - .48, 0, 1.48), .075, body_mat))
+    limbs["armR"] = parent(cylinder_between(prefix + "_armR", (x + .12, 0, 1.94), (x + .48, 0, 1.48), .075, body_mat))
+    parent(uv_sphere(prefix + "_handL", (x - .48, 0, 1.48), (.10, .10, .10), joint_mat))
+    parent(uv_sphere(prefix + "_handR", (x + .48, 0, 1.48), (.10, .10, .10), joint_mat))
+    limbs["legL"] = parent(cylinder_between(prefix + "_legL", (x - .10, 0, 1.08), (x - .18, 0, .18), .085, body_mat))
+    limbs["legR"] = parent(cylinder_between(prefix + "_legR", (x + .10, 0, 1.08), (x + .18, 0, .18), .085, body_mat))
+    parent(uv_sphere(prefix + "_footL", (x - .18, -.08, .12), (.18, .25, .10), joint_mat))
+    parent(uv_sphere(prefix + "_footR", (x + .18, -.08, .12), (.18, .25, .10), joint_mat))
+    return root, limbs, parts
+
+
+def add_text(body, location, size, mat, name):
+    curve = bpy.data.curves.new(name, "FONT")
+    curve.body = body
+    curve.size = size
+    curve.extrude = 0.002
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    obj.location = location
+    obj.rotation_euler = (math.radians(90), 0, 0)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def main():
+    args = parse_args()
+    output = Path(args.output).resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
+    dark = material("Midnight teal", (0.012, 0.075, 0.085), roughness=.9)
+    floor_mat = material("Stage", (0.025, 0.12, 0.13), roughness=.85)
+    white = material("Porcelain stickman", (.82, .91, .90), metallic=.08, roughness=.35)
+    cyan = material("IVTECH cyan", (.05, .78, .86), metallic=.25, emission=.18)
+    black = material("Face details", (.006, .018, .02), roughness=.4)
+
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.03))
+    bpy.context.object.name = "Infinite stage"
+    bpy.context.object.data.materials.append(floor_mat)
+
+    # Minimal set dressing: glowing portal and a simple block-built house silhouette.
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(2.8, .9, 1.0))
+    house = bpy.context.object
+    house.name = "Story environment house"
+    house.scale = (1.7, .8, 1.0)
+    house.data.materials.append(dark)
+    bevel = house.modifiers.new("Rounded architecture", "BEVEL")
+    bevel.width = .12
+    bevel.segments = 3
+    bpy.ops.mesh.primitive_torus_add(major_radius=.7, minor_radius=.035, major_segments=48,
+                                    minor_segments=10, location=(2.0, .2, 2.0),
+                                    rotation=(math.radians(90), 0, 0))
+    bpy.context.object.name = "Cyan story portal"
+    bpy.context.object.data.materials.append(cyan)
+
+    hero, hero_limbs, _ = build_character("Hero", -1.1, white, black)
+    friend, friend_limbs, _ = build_character("Friend", 1.1, cyan, black)
+
+    # Camera: portrait composition, slightly elevated cinematic three-quarter angle.
+    bpy.ops.object.camera_add(location=(0, -10.5, 4.2))
+    camera = bpy.context.object
+    camera.name = "Vertical cinematic camera"
+    camera.rotation_euler = (Vector((0, 0, 1.35)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 48
+    bpy.context.scene.camera = camera
+
+    bpy.ops.object.light_add(type="AREA", location=(-3.5, -4.5, 7))
+    key = bpy.context.object
+    key.data.energy = 950
+    key.data.shape = "DISK"
+    key.data.size = 5
+    bpy.ops.object.light_add(type="AREA", location=(4, 1.5, 4))
+    rim = bpy.context.object
+    rim.data.energy = 700
+    rim.data.color = (.12, .72, 1.0)
+    rim.data.size = 3
+
+    title = add_text(args.title[:48], (-3.3, -1.1, 3.65), .28, cyan, "Episode title")
+    title.name = "Episode title"
+
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if hasattr(scene, "eevee") is False else "BLENDER_EEVEE"
+    scene.render.resolution_x = 1080
+    scene.render.resolution_y = 1920
+    scene.render.resolution_percentage = 50  # preview-friendly default; raise to 100 for final
+    scene.render.fps = args.fps
+    scene.frame_start = 1
+    scene.frame_end = max(2, int(args.duration * args.fps))
+    scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+    scene.render.filepath = str(output)
+    scene.world.color = (.008, .018, .022)
+    scene.view_settings.view_transform = "AgX"
+
+    # Animate full-body acting beats and articulated limbs with looping walk/gesture keys.
+    for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
+        t = frame / args.fps
+        hero.location.z = abs(math.sin(t * 5.0)) * .045
+        hero.keyframe_insert(data_path="location", frame=frame)
+        friend.location.z = abs(math.sin(t * 4.2 + 1.0)) * .035
+        friend.keyframe_insert(data_path="location", frame=frame)
+        swing = math.sin(t * 5.0) * .45
+        key_rotation(hero_limbs["armL"], frame, (swing, 0, -.12))
+        key_rotation(hero_limbs["armR"], frame, (-swing, 0, .12))
+        key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
+        key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
+        key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
+
+    for obj in scene.objects:
+        if obj.animation_data and obj.animation_data.action:
+            for fc in obj.animation_data.action.fcurves:
+                for keyframe in fc.keyframe_points:
+                    keyframe.interpolation = "BEZIER"
+
+    scene.render.resolution_percentage = 100
+    bpy.ops.render.render(animation=True)
+    if not output.is_file() or output.stat().st_size < 1024:
+        raise RuntimeError("Blender did not produce a valid video file")
+    print(f"IVTECH_RENDER_OK output={output} bytes={output.stat().st_size}")
+
+
+if __name__ == "__main__":
+    main()
