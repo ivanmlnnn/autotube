@@ -189,7 +189,7 @@ export default function Home() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
-      setNotice("Render masuk antrean. Sedang membuat video dan voice-over...");
+      setNotice("Render masuk antrean. Mesin produksi native sedang membuat video...");
       let completed = false;
       for (let attempt = 0; attempt < 150; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
@@ -270,7 +270,7 @@ export default function Home() {
             <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
             <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
-          <div className="field-row"><div><label htmlFor="voice">Narration voice</label><select id="voice" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="id">Bahasa Indonesia (local TTS)</option><option value="en-us">English (US)</option><option value="en-gb">English (UK)</option><option value="en-au">English (Australia)</option></select></div><div className="muted helper">Voice selection applies to the render. Story text is currently generated in English.</div></div>
+          <div className="field-row"><div><label htmlFor="voice">Narration voice</label><select id="voice" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="id">Bahasa Indonesia (local TTS)</option><option value="en-us">English (US)</option><option value="en-gb">English (UK)</option><option value="en-au">English (Australia)</option></select></div><div className="muted helper">Story script and local narration follow the selected language (Indonesian by default).</div></div>
           <div className="section-head"><label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label><button className="secondary" onClick={findSources} disabled={researching}>{researching ? "Searching sources..." : "Find source leads"}</button></div>
           <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Paste verified dates, names, evidence, disputed claims and context..." rows={3} maxLength={5000} />
           <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
