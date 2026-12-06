@@ -116,7 +116,7 @@ jobs:
             -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/audio-probe.json"
           cp "$RUNNER_TEMP/probe.json" /tmp/probe.json
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
           p=json.loads(Path("/tmp/probe.json").read_text())
           audio=json.loads(Path(os.path.join(os.environ["RUNNER_TEMP"],"audio-probe.json")).read_text())
