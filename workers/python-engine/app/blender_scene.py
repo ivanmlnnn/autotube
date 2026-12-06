@@ -84,10 +84,9 @@ def key_rotation(obj, frame, rotation):
 
 
 def build_character(prefix, x, body_mat, joint_mat):
-    # A reusable stylized 3D stick figure assembled from rig-like articulated parts.
+    # Reusable stylized 3D stick figure with readable face details and articulated limbs.
     root = bpy.data.objects.new(prefix + "_root", None)
     bpy.context.collection.objects.link(root)
-    root.location.x = 0.0
     parts = []
 
     def parent(obj):
@@ -96,22 +95,55 @@ def build_character(prefix, x, body_mat, joint_mat):
         return obj
 
     parent(uv_sphere(prefix + "_head", (x, 0, 2.35), (0.34, 0.34, 0.38), body_mat))
+    parent(cylinder_between(prefix + "_neck", (x, 0, 1.98), (x, 0, 2.12), 0.095, joint_mat))
     parent(cylinder_between(prefix + "_torso", (x, 0, 1.15), (x, 0, 2.02), 0.105, body_mat))
     parent(uv_sphere(prefix + "_hip", (x, 0, 1.12), (0.18, 0.14, 0.16), joint_mat))
-    # Eyes face the camera at y=-.
-    parent(uv_sphere(prefix + "_eyeL", (x - 0.12, -0.292, 2.42), (0.045, 0.025, 0.055), joint_mat))
-    parent(uv_sphere(prefix + "_eyeR", (x + 0.12, -0.292, 2.42), (0.045, 0.025, 0.055), joint_mat))
+
+    # Face points toward the portrait camera at y=-. Layered eyes, brows and mouth
+    # make expressions readable even in a small mobile frame.
+    parent(uv_sphere(prefix + "_eyeL", (x - 0.12, -0.292, 2.42), (0.052, 0.027, 0.062), joint_mat))
+    parent(uv_sphere(prefix + "_eyeR", (x + 0.12, -0.292, 2.42), (0.052, 0.027, 0.062), joint_mat))
+    brow_l = parent(cylinder_between(prefix + "_browL", (x - 0.19, -0.315, 2.535), (x - 0.055, -0.315, 2.56), 0.026, joint_mat))
+    brow_r = parent(cylinder_between(prefix + "_browR", (x + 0.055, -0.315, 2.56), (x + 0.19, -0.315, 2.535), 0.026, joint_mat))
+    mouth = parent(uv_sphere(prefix + "_mouth", (x, -0.316, 2.245), (0.085, 0.025, 0.025), joint_mat))
+    mouth["face_feature"] = "mouth"
+    brow_l["face_feature"] = "brow"
+    brow_r["face_feature"] = "brow"
+
+    # A small chest badge gives each character a stable visual focal point.
+    parent(uv_sphere(prefix + "_chest_badge", (x, -0.112, 1.76), (0.075, 0.025, 0.11), joint_mat))
 
     limbs = {}
     limbs["armL"] = parent(cylinder_between(prefix + "_armL", (x - .12, 0, 1.94), (x - .48, 0, 1.48), .075, body_mat))
     limbs["armR"] = parent(cylinder_between(prefix + "_armR", (x + .12, 0, 1.94), (x + .48, 0, 1.48), .075, body_mat))
-    parent(uv_sphere(prefix + "_handL", (x - .48, 0, 1.48), (.10, .10, .10), joint_mat))
-    parent(uv_sphere(prefix + "_handR", (x + .48, 0, 1.48), (.10, .10, .10), joint_mat))
+    parent(uv_sphere(prefix + "_handL", (x - .48, 0, 1.48), (.12, .12, .12), joint_mat))
+    parent(uv_sphere(prefix + "_handR", (x + .48, 0, 1.48), (.12, .12, .12), joint_mat))
     limbs["legL"] = parent(cylinder_between(prefix + "_legL", (x - .10, 0, 1.08), (x - .18, 0, .18), .085, body_mat))
     limbs["legR"] = parent(cylinder_between(prefix + "_legR", (x + .10, 0, 1.08), (x + .18, 0, .18), .085, body_mat))
-    parent(uv_sphere(prefix + "_footL", (x - .18, -.08, .12), (.18, .25, .10), joint_mat))
-    parent(uv_sphere(prefix + "_footR", (x + .18, -.08, .12), (.18, .25, .10), joint_mat))
+    parent(uv_sphere(prefix + "_footL", (x - .18, -.08, .12), (.20, .27, .11), joint_mat))
+    parent(uv_sphere(prefix + "_footR", (x + .18, -.08, .12), (.20, .27, .11), joint_mat))
     return root, limbs, parts
+
+
+def animate_expression(prefix: str, action: str, frame: int):
+    """Key a simple readable facial expression for the current story beat."""
+    words = action.lower()
+    mouth = bpy.data.objects.get(prefix + "_mouth")
+    brow_l = bpy.data.objects.get(prefix + "_browL")
+    brow_r = bpy.data.objects.get(prefix + "_browR")
+    if not mouth:
+        return
+    surprised = any(word in words for word in ("shock", "surprise", "terkejut", "kaget", "reveal", "muncul"))
+    worried = any(word in words for word in ("fear", "scared", "takut", "cemas", "danger", "bahaya"))
+    happy = any(word in words for word in ("happy", "smile", "senang", "tertawa", "laugh", "menang"))
+    mouth.scale = (0.06, 0.035, 0.075) if surprised else (0.08, 0.025, 0.012) if happy else (0.075, 0.025, 0.04) if worried else (0.085, 0.025, 0.025)
+    mouth.keyframe_insert(data_path="scale", frame=frame)
+    if brow_l and brow_r:
+        tilt = 0.18 if surprised or worried else -0.12 if happy else 0.0
+        brow_l.rotation_euler.y = tilt
+        brow_r.rotation_euler.y = -tilt
+        brow_l.keyframe_insert(data_path="rotation_euler", frame=frame)
+        brow_r.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 
 def add_text(body, location, size, mat, name):
@@ -261,6 +293,8 @@ def main():
             end_frame = max(start_frame + 1, min(total_frames, int((float(start_seconds) + float(duration_seconds)) * args.fps)))
             middle_frame = (start_frame + end_frame) // 2
             action = str(beat.get("action") or beat.get("visual_prompt") or "").lower()
+            animate_expression("Hero", action, start_frame)
+            animate_expression("Friend", action, start_frame)
             pose = 0.75 if any(word in action for word in ("point", "show", "reveal", "angkat")) else -0.65 if any(word in action for word in ("fear", "shock", "terkejut", "jatuh")) else 0.25
             hero.location.x = -1.1 + (0.32 if index % 2 else -0.18)
             hero.keyframe_insert(data_path="location", frame=start_frame)
