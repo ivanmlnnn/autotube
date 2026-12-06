@@ -254,12 +254,12 @@ export default function Home() {
               ["01", "Story engine", "Generate hook, narration and story beats."],
               ["02", "Storyboard", "Build six timed scenes with visual direction."],
               ["03", "Asset generation", "Next milestone: local/open-weight image and motion models."],
-              ["04", "Voice & sound", "Next milestone: local TTS and original sound pipeline."],
-              ["05", "Render worker", "Python + FFmpeg worker scaffold is in the repository."],
+              ["04", "Voice & sound", "Local eSpeak NG English narration is integrated; licensed music is not bundled."],
+              ["05", "Render worker", "Async Python + FFmpeg MP4 pipeline with status polling and download proxy."],
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
           </div>
-          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning is operational. Neural image/video generation and unattended rendering are not yet connected or verified.</p></div>
+          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted worker must still be deployed and connected with private environment variables. Neural image/video generation is not installed.</p></div>
         </article>
       </section>
 
