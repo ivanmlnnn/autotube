@@ -1,0 +1,24 @@
+services:
+  autotube-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ivtech-autotube-engine:latest
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      WORK_DIR: /data/jobs
+      ENGINE_API_TOKEN: ${ENGINE_API_TOKEN:?Set ENGINE_API_TOKEN in your environment}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - autotube-jobs:/data/jobs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  autotube-jobs:
