@@ -42,3 +42,9 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/autotube-engine:latest
             ghcr.io/${{ github.repository_owner }}/autotube-engine:${{ github.sha }}
+
+      - name: Make container package public for Railway pulls
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method PUT "/user/packages/container/autotube-engine/visibility" -f visibility=public
