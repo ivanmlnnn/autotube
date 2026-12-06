@@ -74,7 +74,7 @@ export function generateNativeStory(input: {
   const topicLabel = topic.replace(/[.!?]+$/, "");
   const lead = "Milo";
   const sourceNotes = clean(input.sourceNotes || "");
-  const sourceUrls = (input.sourceUrls || []).filter((url) => /^https:\/\//i.test(url)).slice(0, 5);
+  const sourceUrls = (input.sourceUrls || []).filter((url) => url.startsWith("https://")).slice(0, 5);
   const categoryLabel = NATIVE_CATEGORIES.find((item) => item.id === input.category)?.label || "General knowledge";
   const editorialWarnings: string[] = [];
   if (input.mode === "fact" && sourceUrls.length === 0 && !sourceNotes) editorialWarnings.push("Factual topic has no supplied sources. Research and verify every date, name, number and causal claim before publication.");
