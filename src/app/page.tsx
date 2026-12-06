@@ -19,6 +19,12 @@ type Story = {
   engineMode: string;
   title: string;
   topic: string;
+  category: string;
+  mode: string;
+  sourceNotes: string;
+  sourceUrls: string[];
+  verificationStatus: string;
+  editorialWarnings: string[];
   pillar: string;
   duration: number;
   logline: string;
@@ -40,11 +46,32 @@ const pillars = [
   ["mystery_object", "The Strange Object"],
   ["social_experiment", "The Social Experiment"],
 ] as const;
+const categories = [
+  ["indonesia_history", "Sejarah & pahlawan Indonesia"],
+  ["indonesia_legend", "Legenda & cerita rakyat Nusantara"],
+  ["world_mythology", "Mitologi dunia: Yunani, Nordik, Loki, Odin"],
+  ["world_history", "Sejarah dunia & peradaban kuno"],
+  ["ancient_facts", "Arkeologi & fakta dunia kuno"],
+  ["nature_disaster", "Alam, bencana & kisah penyintas"],
+  ["science_facts", "Sains & fun fact"],
+  ["open_topic", "Topik bebas / pilihan editor"],
+] as const;
+const modes = [
+  ["fact", "Fakta / dokumenter"],
+  ["myth", "Mitologi"],
+  ["legend", "Legenda / folklor"],
+  ["inspired", "Fiksi terinspirasi sejarah"],
+  ["tragedy", "Tragedi / bencana (sensitif)"],
+] as const;
 const STORE_KEY = "ivtech-autotube-native-drafts-v1";
 
 export default function Home() {
   const [topic, setTopic] = useState("");
   const [pillar, setPillar] = useState("hidden_truth");
+  const [category, setCategory] = useState("open_topic");
+  const [mode, setMode] = useState("fact");
+  const [sourceNotes, setSourceNotes] = useState("");
+  const [sourceUrls, setSourceUrls] = useState("");
   const [duration, setDuration] = useState(45);
   const [story, setStory] = useState<Story | null>(null);
   const [drafts, setDrafts] = useState<Story[]>([]);
@@ -77,7 +104,7 @@ export default function Home() {
       const response = await fetch("/api/studio/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: topic.trim(), pillar, duration }),
+        body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, sourceNotes, sourceUrls, duration }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Story engine gagal.");
@@ -156,11 +183,19 @@ export default function Home() {
           <label htmlFor="topic">Story idea / topic seed</label>
           <textarea id="topic" value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Contoh: A stickman finds a wallet, but the owner is secretly testing the town..." rows={4} maxLength={400} />
           <div className="field-row">
+            <div><label htmlFor="category">Topic universe</label><select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+            <div><label htmlFor="mode">Editorial mode</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value)}>{modes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+          </div>
+          <div className="field-row">
             <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
             <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
+          <label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label>
+          <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Paste verified dates, names, evidence, disputed claims and context..." rows={3} maxLength={5000} />
+          <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
+          <textarea id="sourceUrls" value={sourceUrls} onChange={(event) => setSourceUrls(event.target.value)} placeholder="https://museum-or-university.example/source" rows={2} />
           <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Generate story & storyboard"}</button>
-          <p className="muted helper">Engine mode: rule-based narrative system. It does not call Claude, Kling, Runway, Pika or another external generation API.</p>
+          <p className="muted helper">Engine mode: native rule-based story structure. It does not call external AI generation APIs. Factual claims still require source research and review.</p>
           {notice && <p className="notice" role="status">{notice}</p>}
         </article>
 
@@ -197,6 +232,8 @@ export default function Home() {
           <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Quality control</button>
         </div>
         {tab === "story" && <div className="story-content">
+          <div className="story-highlight"><small>EDITORIAL CLASSIFICATION</small><p>{story.category.replaceAll("_", " ")} · {story.mode} · {story.verificationStatus.replaceAll("_", " ")}</p></div>
+          {story.editorialWarnings.map((warning, index) => <div className="engine-note" key={index}><strong>Editorial warning</strong><p>{warning}</p></div>)}
           <div className="story-highlight"><small>HOOK</small><p>{story.hook}</p></div>
           <h3>Full narration</h3><p className="narration">{story.narration}</p>
           <div className="field-row">
@@ -221,7 +258,7 @@ export default function Home() {
         <div className="section-head"><div><div className="eyebrow">04 / DRAFT LIBRARY</div><h2>Saved stories</h2></div><span className="pill">This device only</span></div>
         {drafts.length === 0 ? <p className="muted">Belum ada draft tersimpan. Generate story lalu pilih Save draft.</p> :
           <div className="draft-list">{drafts.map((draft) => <div className="draft-row" key={draft.id}>
-            <button className="draft-open" onClick={() => { setStory(draft); setTopic(draft.topic); setPillar(draft.pillar); setDuration(draft.duration); setTab("story"); }}>{draft.title}<small>{draft.pillar.replaceAll("_", " ")} · {draft.duration}s · {new Date(draft.createdAt).toLocaleString()}</small></button>
+            <button className="draft-open" onClick={() => { setStory(draft); setTopic(draft.topic); setPillar(draft.pillar); setCategory(draft.category || "open_topic"); setMode(draft.mode || "fact"); setSourceNotes(draft.sourceNotes || ""); setSourceUrls((draft.sourceUrls || []).join("\n")); setDuration(draft.duration); setTab("story"); }}>{draft.title}<small>{draft.pillar.replaceAll("_", " ")} · {draft.duration}s · {new Date(draft.createdAt).toLocaleString()}</small></button>
             <button className="danger-button" onClick={() => persist(drafts.filter((item) => item.id !== draft.id))}>Delete</button>
           </div>)}</div>}
       </section>
