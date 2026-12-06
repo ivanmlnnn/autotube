@@ -44,9 +44,17 @@ export async function POST(request: NextRequest) {
   if (!(request.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
     return NextResponse.json({ error: "Content-Type must be application/json." }, { status: 415 });
   }
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (declaredLength > 2048) {
+    return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 2048) {
+      return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
