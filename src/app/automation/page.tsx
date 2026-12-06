@@ -5,6 +5,9 @@ import Link from "next/link";
 
 type NodeState = "idle" | "running" | "done" | "warning" | "failed";
 type Log = { time: string; text: string };
+type SourceLead = { title?: string; excerpt?: string; url?: string };
+type StoryScene = { caption?: string; action?: string; narration?: string; visualPrompt?: string; sound?: string; start?: number; duration?: number };
+type StoryPlan = { title: string; logline?: string; duration: number; scenes: StoryScene[] };
 const initialNodes = [
   ["trigger", "01", "Topic trigger", "Input topic + format", "zap"],
   ["research", "02", "Research leads", "Collect source candidates", "search"],
@@ -25,7 +28,7 @@ export default function AutomationPage() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [running, setRunning] = useState(false);
   const [videoUrl, setVideoUrl] = useState("");
-  const [story, setStory] = useState<any>(null);
+  const [story, setStory] = useState<StoryPlan | null>(null);
   const [notice, setNotice] = useState("Workflow siap dijalankan. Node yang belum terhubung ditandai jelas.");
   const [approved, setApproved] = useState(false);
 
@@ -49,10 +52,10 @@ export default function AutomationPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Research API gagal");
         const sources = Array.isArray(data.sources) ? data.sources : [];
-        sourceNotes = sources.map((s: any, i: number) => "[LEAD ONLY " + (i + 1) + "] " + s.title + "\n" + s.excerpt + "\n" + s.url).join("\n\n");
+        sourceNotes = sources.map((s: SourceLead, i: number) => "[LEAD ONLY " + (i + 1) + "] " + s.title + "\n" + s.excerpt + "\n" + s.url).join("\n\n");
         addLog("Research menemukan " + sources.length + " lead; belum dianggap fakta terverifikasi.");
       });
-      let planned: any;
+      let planned: StoryPlan | null = null;
       await run("script", "Story & script", async () => {
         const res = await fetch("/api/studio/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: topic.trim(), pillar: "hidden_truth", category, mode, sourceNotes, sourceUrls: "", duration, language: "id" }) });
         const data = await res.json();
@@ -68,7 +71,7 @@ export default function AutomationPage() {
       });
       let jobId = "";
       await run("render", "Blender 3D render", async () => {
-        const res = await fetch("/api/studio/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: planned.title, duration_seconds: planned.duration, voice: "id", scenes: planned.scenes.map((s: any) => ({ caption: s.caption || s.action, narration: s.narration, action: s.action, visualPrompt: s.visualPrompt, sound: s.sound, start: s.start, duration: s.duration })) }) });
+        const res = await fetch("/api/studio/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: planned.title, duration_seconds: planned.duration, voice: "id", scenes: planned.scenes.map((s: StoryScene) => ({ caption: s.caption || s.action, narration: s.narration, action: s.action, visualPrompt: s.visualPrompt, sound: s.sound, start: s.start, duration: s.duration })) }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Render request gagal");
         jobId = data.jobId;
