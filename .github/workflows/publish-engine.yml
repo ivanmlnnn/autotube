@@ -129,6 +129,18 @@ jobs:
           print("AUTOTUBE_BLENDER_SMOKE_OK", json.dumps(p))
           PY
 
+      - name: Upload validated 3D smoke render
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autotube-blender-smoke
+          path: |
+            \${{ runner.temp }}/autotube-smoke.mp4
+            \${{ runner.temp }}/probe.json
+            \${{ runner.temp }}/audio-probe.json
+          if-no-files-found: ignore
+          retention-days: 3
+
   publish:
     if: github.event_name != 'pull_request'
     needs: build-and-smoke-test
