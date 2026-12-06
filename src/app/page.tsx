@@ -1,138 +1,232 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-const tools = [
-  { id: "claude", name: "Claude", role: "Writer & creative director", output: "Story, dialogue, storyboard, continuity notes" },
-  { id: "kling", name: "Kling AI", role: "Image-to-video / text-to-video", output: "Per-scene motion prompts and camera directions" },
-  { id: "runway", name: "Runway", role: "Video generation & editing", output: "Shot prompts, motion, transitions, visual consistency" },
-  { id: "pika", name: "Pika", role: "Short visual shots", output: "Compact scene prompts and effects" },
-  { id: "elevenlabs", name: "ElevenLabs", role: "Voice & sound", output: "Voice direction, pacing, pronunciation notes" },
-  { id: "capcut", name: "CapCut", role: "Final edit", output: "Timeline, subtitles, SFX, export checklist" },
-];
+type Scene = {
+  number: number;
+  beat: string;
+  start: number;
+  duration: number;
+  narration: string;
+  action: string;
+  visualPrompt: string;
+  caption: string;
+  sound: string;
+};
+type Story = {
+  id: string;
+  engine: string;
+  engineMode: string;
+  title: string;
+  topic: string;
+  pillar: string;
+  duration: number;
+  logline: string;
+  hook: string;
+  narration: string;
+  scenes: Scene[];
+  plantedClues: string[];
+  reveal: string;
+  endingQuestion: string;
+  editorialScore: number;
+  qc: string[];
+  createdAt: string;
+};
 
-const stages = [
-  ["01", "Discover", "Choose a topic with a clear audience question."],
-  ["02", "Write", "Create the hook, story, dialogue, twist and comment prompt."],
-  ["03", "Storyboard", "Break the story into numbered vertical shots."],
-  ["04", "Generate scenes", "Use Kling, Runway or Pika manually with prepared prompts."],
-  ["05", "Voice & sound", "Record or generate narration and licensed sound."],
-  ["06", "Edit & render", "Assemble in CapCut or another editor; export 9:16."],
-  ["07", "Quality gate", "Check hook, pacing, captions, audio, rights and continuity."],
-  ["08", "Publish", "Upload manually until a secure official publishing connection exists."],
-  ["09", "Learn", "Review YouTube Analytics and feed lessons into the next story."],
-];
-
-const pillars = ["The Hidden Truth", "Underdog Turnaround", "The Moral Twist", "The Strange Object", "The Social Experiment"];
-
-function makePackage(topic: string, pillar: string, seconds: number) {
-  const safeTopic = topic.trim() || "A mysterious event in an ordinary town";
-  return `IVTECH AUTOTUBE — PRODUCTION BRIEF
-
-TOPIC: ${safeTopic}
-STORY PILLAR: ${pillar}
-FORMAT: YouTube Shorts, 9:16, ${seconds} seconds, English, original stickman characters.
-
-CREATIVE DIRECTOR / CLAUDE
-Create one original, highly-retentive stickman short. Start with a visual consequence in the first 1–2 seconds, not an introduction. Establish one central question, clear stakes, two fair clues, an escalating complication, a reversal and an earned reveal. Keep sentences short and visual actions easy to animate. Return:
-1. 3 title options (curiosity, never deceptive)
-2. 3 opening-hook options (first 2 seconds)
-3. Full voiceover with timestamps
-4. Shot-by-shot storyboard with character, action, background, camera, duration and on-screen text
-5. Two planted clues and how the reveal pays them off
-6. Sound design and music mood (original or licensed only)
-7. Final story-specific question that invites genuine comments
-8. Continuity sheet for character appearance, props and locations
-
-VIDEO GENERATION — KLING / RUNWAY / PIKA
-For every storyboard shot, create a separate prompt. Preserve the same stickman design, proportions, colors, clothing and props across all shots. Specify: subject, action, environment, camera movement, framing, lighting, mood, duration and transition. Vertical 9:16. Keep the main action centered with safe margins for captions. No logos, watermarks, text artifacts or unlicensed characters. Generate shots individually; do not assume the tool will preserve continuity unless the reference image is supplied.
-
-VOICE — ELEVENLABS OR RECORDED
-Return narration only, with pronunciation notes, emotional direction, pauses and emphasis. Natural conversational English; energetic but not shouting. Do not imitate a real person's voice without permission.
-
-EDIT — CAPCUT
-Provide a timestamped edit decision list: shot order, cuts, zooms, sound effects, subtitle text, subtitle timing, pauses and final export settings. Captions must be readable on a phone. Keep the first frame visually active.
-
-QUALITY CONTROL
-Reject if: hook takes too long; story is confusing without sound; twist has no planted clues; any shot changes character design; captions are unreadable; audio clips; assets lack rights; title/thumbnail misrepresent the story.
-Target duration: ${seconds}s. Export: MP4, 1080x1920, 9:16, 30fps (or source-native frame rate), H.264, AAC.
-
-ANALYTICS QUESTIONS AFTER PUBLISH
-Record views, average view duration, average percentage viewed, likes, comments, shares, subscribers gained and retention drop-off points. Compare with the channel's own recent baseline; do not promise virality. Use the largest retention drop and strongest rewatch point to improve the next hook and pacing.`;
-}
+const pillars = [
+  ["hidden_truth", "The Hidden Truth"],
+  ["underdog", "Underdog Turnaround"],
+  ["moral_twist", "The Moral Twist"],
+  ["mystery_object", "The Strange Object"],
+  ["social_experiment", "The Social Experiment"],
+] as const;
+const STORE_KEY = "ivtech-autotube-native-drafts-v1";
 
 export default function Home() {
   const [topic, setTopic] = useState("");
-  const [pillar, setPillar] = useState(pillars[0]);
-  const [seconds, setSeconds] = useState(45);
-  const [activeTool, setActiveTool] = useState("claude");
-  const [copied, setCopied] = useState(false);
-  const brief = useMemo(() => makePackage(topic, pillar, seconds), [topic, pillar, seconds]);
-  const selectedTool = tools.find((tool) => tool.id === activeTool)!;
-  const toolPrompt = `${selectedTool.name} — ${selectedTool.role}\n\nUse this IVTECH Shorts production brief:\n\n${brief}\n\nYOUR TASK: ${selectedTool.output}. Return a practical, production-ready result. Do not claim to render or upload anything unless the tool actually does so.`;
+  const [pillar, setPillar] = useState("hidden_truth");
+  const [duration, setDuration] = useState(45);
+  const [story, setStory] = useState<Story | null>(null);
+  const [drafts, setDrafts] = useState<Story[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [tab, setTab] = useState<"story" | "storyboard" | "qc">("story");
 
-  async function copy(text: string) {
+  useEffect(() => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      const saved = localStorage.getItem(STORE_KEY);
+      if (saved) setDrafts(JSON.parse(saved) as Story[]);
     } catch {
-      setCopied(false);
+      setDrafts([]);
+    }
+  }, []);
+
+  const selectedPillar = useMemo(
+    () => pillars.find(([id]) => id === pillar)?.[1] ?? "The Hidden Truth",
+    [pillar],
+  );
+
+  async function generate() {
+    if (topic.trim().length < 8) {
+      setNotice("Masukkan ide minimal 8 karakter.");
+      return;
+    }
+    setLoading(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/studio/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: topic.trim(), pillar, duration }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Story engine gagal.");
+      setStory(data.story as Story);
+      setTab("story");
+      setNotice("Story plan berhasil dibuat oleh IVTECH Native Story Engine.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal membuat story plan.");
+    } finally {
+      setLoading(false);
     }
   }
+
+  function persist(next: Story[]) {
+    setDrafts(next);
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(next.slice(0, 30)));
+    } catch {
+      setNotice("Penyimpanan browser penuh. Export draft agar tidak hilang.");
+    }
+  }
+
+  function saveDraft() {
+    if (!story) return;
+    const next = [story, ...drafts.filter((item) => item.id !== story.id)].slice(0, 30);
+    persist(next);
+    setNotice("Draft disimpan di perangkat ini.");
+  }
+
+  async function copyText(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(label + " berhasil disalin.");
+    } catch {
+      setNotice("Clipboard tidak tersedia di browser ini.");
+    }
+  }
+
+  function exportStory() {
+    if (!story) return;
+    const blob = new Blob([JSON.stringify(story, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `ivtech-story-${story.id}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice("Story JSON diekspor.");
+  }
+
+  const fullStoryboard = story?.scenes.map((scene) =>
+    `SCENE ${scene.number} — ${scene.beat} (${scene.start}s–${scene.start + scene.duration}s)\nNARRATION: ${scene.narration}\nACTION: ${scene.action}\nVISUAL: ${scene.visualPrompt}\nCAPTION: ${scene.caption}\nSOUND: ${scene.sound}`
+  ).join("\n\n");
 
   return (
     <main className="shell">
       <header className="topbar">
         <div>
           <div className="pill">IVTECH / CREATOR OPERATIONS</div>
-          <h1 className="hero-title">AUTOTUBE <span>MANAGER</span></h1>
-          <p className="muted">One command center. Human-approved production. Measurable improvement.</p>
+          <h1 className="hero-title">AUTOTUBE <span>NATIVE STUDIO</span></h1>
+          <p className="muted">Satu pusat kendali untuk merancang dan mengelola produksi Stickman Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> MANUAL CREATION MODE <small>Video generation APIs are not used</small></div>
+        <div className="status-stack"><span className="status-dot" /> NATIVE ENGINE ONLINE <small>Rule-based story engine · No external AI generation API</small></div>
       </header>
 
       <section className="stats-grid">
-        <article className="panel"><small className="muted">FORMAT</small><h2>9:16</h2><p className="muted">Vertical Shorts</p></article>
+        <article className="panel"><small className="muted">CONTENT FORMAT</small><h2>9:16</h2><p className="muted">YouTube Shorts vertical</p></article>
         <article className="panel"><small className="muted">TARGET LENGTH</small><h2>35–55s</h2><p className="muted">Story-first pacing</p></article>
-        <article className="panel"><small className="muted">DAILY GOAL</small><h2>2 Shorts</h2><p className="muted">Target, not a published count</p></article>
-        <article className="panel"><small className="muted">YOUTUBE CONNECTION</small><h2>Not verified</h2><p className="muted">OAuth sync still needs validation</p></article>
+        <article className="panel"><small className="muted">STORY ENGINE</small><h2>v0.1</h2><p className="muted">Native deterministic engine</p></article>
+        <article className="panel"><small className="muted">SAVED DRAFTS</small><h2>{drafts.length}</h2><p className="muted">Stored on this device</p></article>
       </section>
 
       <section className="manager-grid">
         <article className="panel brief-panel">
-          <div className="section-head"><div><div className="eyebrow">01 / STORY COMMAND</div><h2>Build a production brief</h2></div><span className="pill">No generation API</span></div>
-          <label htmlFor="topic">Story idea or topic seed</label>
-          <textarea id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Example: A poor stickman finds a wallet, but the owner is secretly testing everyone..." rows={3} />
+          <div className="section-head"><div><div className="eyebrow">01 / CREATIVE COMMAND</div><h2>Create a new story</h2></div><span className="pill">Native engine</span></div>
+          <label htmlFor="topic">Story idea / topic seed</label>
+          <textarea id="topic" value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Contoh: A stickman finds a wallet, but the owner is secretly testing the town..." rows={4} maxLength={400} />
           <div className="field-row">
-            <div><label htmlFor="pillar">Story format</label><select id="pillar" value={pillar} onChange={(e) => setPillar(e.target.value)}>{pillars.map((item) => <option key={item}>{item}</option>)}</select></div>
-            <div><label htmlFor="duration">Target duration</label><select id="duration" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
+            <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+            <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
-          <button onClick={() => copy(brief)}> {copied ? "Copied production brief" : "Copy full production brief"} </button>
-          <p className="muted helper">Paste this brief into Claude to create the script and storyboard. Then use the scene prompts in your chosen video tool.</p>
+          <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Generate story & storyboard"}</button>
+          <p className="muted helper">Engine mode: rule-based narrative system. It does not call Claude, Kling, Runway, Pika or another external generation API.</p>
+          {notice && <p className="notice" role="status">{notice}</p>}
         </article>
 
         <article className="panel tool-panel">
-          <div className="eyebrow">02 / TOOL ROUTER</div><h2>Choose a production tool</h2>
-          <p className="muted">Manager prepares the right instructions for each tool. It does not pretend to control accounts or render videos.</p>
-          <div className="tool-list">{tools.map((tool) => <button key={tool.id} className={activeTool === tool.id ? "tool active" : "tool"} onClick={() => setActiveTool(tool.id)}><strong>{tool.name}</strong><small>{tool.role}</small></button>)}</div>
-          <div className="tool-output"><div><strong>{selectedTool.name} prompt</strong><span className="muted">{selectedTool.output}</span></div><button className="secondary" onClick={() => copy(toolPrompt)}>Copy prompt</button></div>
+          <div className="eyebrow">02 / PRODUCTION PIPELINE</div><h2>From idea to finished Short</h2>
+          <div className="pipeline-list">
+            {[
+              ["01", "Story engine", "Generate hook, narration and story beats."],
+              ["02", "Storyboard", "Build six timed scenes with visual direction."],
+              ["03", "Asset generation", "Next milestone: local/open-weight image and motion models."],
+              ["04", "Voice & sound", "Next milestone: local TTS and original sound pipeline."],
+              ["05", "Render worker", "Python + FFmpeg worker scaffold is in the repository."],
+              ["06", "Quality gate", "Human review before any publishing action."],
+            ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
+          </div>
+          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning is operational. Neural image/video generation and unattended rendering are not yet connected or verified.</p></div>
         </article>
       </section>
 
+      {story && <section className="panel output-panel">
+        <div className="section-head">
+          <div><div className="eyebrow">03 / STORY OUTPUT</div><h2>{story.title}</h2><p className="muted">{story.logline}</p></div>
+          <div className="score"><strong>{story.editorialScore}/10</strong><small>Draft heuristic</small></div>
+        </div>
+        <div className="action-row">
+          <button onClick={saveDraft}>Save draft</button>
+          <button className="secondary" onClick={exportStory}>Export JSON</button>
+          <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
+          <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
+        </div>
+        <div className="tabs">
+          <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Story</button>
+          <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Storyboard</button>
+          <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Quality control</button>
+        </div>
+        {tab === "story" && <div className="story-content">
+          <div className="story-highlight"><small>HOOK</small><p>{story.hook}</p></div>
+          <h3>Full narration</h3><p className="narration">{story.narration}</p>
+          <div className="field-row">
+            <div className="story-highlight"><small>PLANTED CLUE 1</small><p>{story.plantedClues[0]}</p></div>
+            <div className="story-highlight"><small>PLANTED CLUE 2</small><p>{story.plantedClues[1]}</p></div>
+          </div>
+          <div className="story-highlight"><small>REVEAL</small><p>{story.reveal}</p></div>
+          <p className="muted helper">Pillar: {selectedPillar} · Duration target: {story.duration}s · {story.engineMode} engine</p>
+        </div>}
+        {tab === "storyboard" && <div className="scene-grid">
+          {story.scenes.map((scene) => <article className="scene-card" key={scene.number}>
+            <div className="scene-top"><span>SCENE {String(scene.number).padStart(2, "0")}</span><strong>{scene.beat}</strong><small>{scene.start}s–{scene.start + scene.duration}s</small></div>
+            <p>{scene.narration}</p><div className="scene-detail"><small>ACTION</small><p>{scene.action}</p></div>
+            <div className="scene-detail"><small>VISUAL PROMPT</small><p>{scene.visualPrompt}</p></div>
+            <div className="scene-bottom"><span>CAPTION: {scene.caption}</span><span>SOUND: {scene.sound}</span></div>
+          </article>)}
+        </div>}
+        {tab === "qc" && <div className="qc-list">{story.qc.map((item, index) => <div key={index}><span>{String(index + 1).padStart(2, "0")}</span>{item}</div>)}</div>}
+      </section>}
+
       <section className="panel pipeline">
-        <div className="eyebrow">03 / PRODUCTION CONTROL</div><h2>End-to-end workflow</h2>
-        <div className="stage-grid">{stages.map(([number, name, desc]) => <article className="stage" key={number}><span>{number}</span><div><h3>{name}</h3><p className="muted">{desc}</p></div></article>)}</div>
+        <div className="section-head"><div><div className="eyebrow">04 / DRAFT LIBRARY</div><h2>Saved stories</h2></div><span className="pill">This device only</span></div>
+        {drafts.length === 0 ? <p className="muted">Belum ada draft tersimpan. Generate story lalu pilih Save draft.</p> :
+          <div className="draft-list">{drafts.map((draft) => <div className="draft-row" key={draft.id}>
+            <button className="draft-open" onClick={() => { setStory(draft); setTopic(draft.topic); setPillar(draft.pillar); setDuration(draft.duration); setTab("story"); }}>{draft.title}<small>{draft.pillar.replaceAll("_", " ")} · {draft.duration}s · {new Date(draft.createdAt).toLocaleString()}</small></button>
+            <button className="danger-button" onClick={() => persist(drafts.filter((item) => item.id !== draft.id))}>Delete</button>
+          </div>)}</div>}
       </section>
 
-      <section className="panel analytics">
-        <div className="eyebrow">04 / PERFORMANCE INTELLIGENCE</div><h2>Analytics that improve the next story</h2>
-        <p className="muted">No fake metrics are displayed. Once YouTube OAuth is connected and verified, this area can show real channel and video data.</p>
-        <div className="metric-grid">{["Views","Average view duration","Average % viewed","Likes & comments","Shares","Subscribers gained"].map((metric) => <div className="metric-placeholder" key={metric}><span>{metric}</span><strong>Awaiting verified data</strong></div>)}</div>
-        <p className="helper muted">Decision loop: identify the biggest retention drop → inspect that scene → test a stronger hook or faster setup → compare against the channel baseline.</p>
-      </section>
-
-      <footer className="footer muted">AUTOTUBE MANAGER · Human approval before publishing · Original or licensed assets only · Never promise virality.</footer>
+      <footer className="footer muted">IVTECH AUTOTUBE · Original stories · Rights-aware assets · Human approval before publishing · No promise of virality.</footer>
     </main>
   );
 }
