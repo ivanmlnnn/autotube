@@ -246,13 +246,13 @@ export default function Home() {
           <h1 className="hero-title">AUTOTUBE <span>NATIVE STUDIO</span></h1>
           <p className="muted">Satu pusat kendali untuk merancang dan mengelola produksi Stickman Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> NATIVE ENGINE ONLINE <small>Rule-based story engine · No external AI generation API</small></div>
+        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small></div>
       </header>
 
       <section className="stats-grid">
         <article className="panel"><small className="muted">CONTENT FORMAT</small><h2>9:16</h2><p className="muted">YouTube Shorts vertical</p></article>
         <article className="panel"><small className="muted">TARGET LENGTH</small><h2>35–55s</h2><p className="muted">Story-first pacing</p></article>
-        <article className="panel"><small className="muted">STORY ENGINE</small><h2>v0.1</h2><p className="muted">Native deterministic engine</p></article>
+        <article className="panel"><small className="muted">STORY ENGINE</small><h2>v0.2</h2><p className="muted">Native deterministic engine</p></article>
         <article className="panel"><small className="muted">SAVED DRAFTS</small><h2>{drafts.length}</h2><p className="muted">Stored on this device</p></article>
       </section>
 
