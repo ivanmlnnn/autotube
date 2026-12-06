@@ -119,8 +119,17 @@ class RequestContractTests(unittest.TestCase):
                     json=payload,
                     headers={"X-Engine-Token": "test-secret"},
                 )
-                self.assertEqual(response.status_code, 200, response.text)
-                result = response.json()
+                self.assertEqual(response.status_code, 202, response.text)
+                queued = response.json()
+                self.assertEqual(queued["status"], "queued")
+
+                status = client.get(
+                    "/v1/jobs/integration_123",
+                    headers={"X-Engine-Token": "test-secret"},
+                )
+                self.assertEqual(status.status_code, 200, status.text)
+                result = status.json()
+                self.assertEqual(result["status"], "completed")
                 self.assertEqual(result["audio"], "local_espeak_ng_tts")
                 self.assertGreater(result["bytes"], 1000)
 
