@@ -2,17 +2,29 @@
 
 IVTECH Stickman Stories production manager and native story-planning workspace.
 
+## Editorial coverage
+The Native Studio accepts open-ended topics and supports:
+- Indonesian history, national heroes and post-1945 history.
+- Indonesian legends, folklore and regional traditions.
+- World mythology, including Greek and Norse traditions.
+- World history, ancient civilizations and archaeology.
+- Nature, natural disasters, survival and science facts.
+- Factual documentary, mythology, folklore, inspired fiction and sensitive tragedy modes.
+
 ## Current verified scope
 - Next.js manager deployed from the GitHub main branch.
-- Native rule-based story planner with five story pillars.
-- Six-beat story structure: hook, stakes, clue, reversal, reveal, audience question.
-- Timed storyboard with narration, action, visual prompt, caption, and sound direction.
+- Native rule-based story planner with five narrative pillars and topic categories.
+- Six-beat story structure with timed scenes, narration, action, visual direction, captions and sound cues.
+- Research notes and up to five HTTPS source references can be attached to a story plan.
+- Output distinguishes facts needing research from mythology/folklore.
+- Editorial warnings for unsourced facts, disputed claims, tragedies and respectful treatment of victims/survivors.
 - Browser-local draft saving and JSON export.
-- Health endpoint reports database and optional integration configuration without exposing secrets.
 - Python/FFmpeg worker scaffold is under `workers/python-engine`.
 
 ## Important capability boundaries
 - The native story planner is deterministic/rule-based. It is not a neural LLM and does not call external AI generation services.
+- Source URLs are references, not proof that claims have been checked. Factual claims must be verified against primary or reputable sources before publishing.
+- Mythology and folklore are labelled as traditional accounts, not automatically as documented history.
 - Image/video generation models are not yet installed or running.
 - Python renderer source exists, but a hosted worker is not deployed or connected yet.
 - YouTube OAuth, publishing and analytics sync are not verified.
