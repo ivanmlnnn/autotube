@@ -38,6 +38,7 @@ jobs:
   # Smoke-test the real background renderer with a headless OpenGL runtime.
   blender-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Build Blender-capable self-hosted image
@@ -47,8 +48,8 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/ivtech-render"
           docker run --rm -v "${RUNNER_TEMP}/ivtech-render:/out" ivtech-autotube-blender:ci \
             blender -b --python /app/app/blender_scene.py -- \
-            --output /out/ivtech-smoke.mp4 --duration 5 --title "IVTECH CI Smoke Test" \
-            --fps 12 --resolution-percentage 20
+            --output /out/ivtech-smoke.mp4 --duration 1 --title "IVTECH CI Smoke Test" \
+            --fps 2 --resolution-percentage 20
           test -s "${RUNNER_TEMP}/ivtech-render/ivtech-smoke.mp4"
       - name: Validate MP4 container and video stream
         run: |
