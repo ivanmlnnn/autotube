@@ -38,6 +38,12 @@ export type NativeStory = {
   engineMode: "rule-based";
   title: string;
   topic: string;
+  category: NativeCategory;
+  mode: StoryMode;
+  sourceNotes: string;
+  sourceUrls: string[];
+  verificationStatus: "NEEDS_RESEARCH" | "SOURCES_PROVIDED" | "MYTH_OR_LEGEND";
+  editorialWarnings: string[];
   pillar: NativePillar;
   duration: number;
   logline: string;
@@ -57,6 +63,10 @@ const cap = (value: string) => value.length > 1 ? value[0].toUpperCase() + value
 
 export function generateNativeStory(input: {
   topic: string;
+  category: NativeCategory;
+  mode: StoryMode;
+  sourceNotes?: string;
+  sourceUrls?: string[];
   pillar: NativePillar;
   duration: 35 | 45 | 55;
 }): NativeStory {
