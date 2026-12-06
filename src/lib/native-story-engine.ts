@@ -72,7 +72,14 @@ export function generateNativeStory(input: {
 }): NativeStory {
   const topic = clean(input.topic);
   const topicLabel = topic.replace(/[.!?]+$/, "");
-  const lead = "Milo";\n  const sourceNotes = clean(input.sourceNotes || "");\n  const sourceUrls = (input.sourceUrls || []).filter((url) => /^https:\/\//i.test(url)).slice(0, 5);\n  const categoryLabel = NATIVE_CATEGORIES.find((item) => item.id === input.category)?.label || "General knowledge";\n  const editorialWarnings: string[] = [];\n  if (input.mode === "fact" && sourceUrls.length === 0 && !sourceNotes) editorialWarnings.push("Factual topic has no supplied sources. Research and verify every date, name, number and causal claim before publication.");\n  if (input.mode === "tragedy") editorialWarnings.push("Handle victims and survivors with dignity. Avoid graphic imagery, sensational hooks, unverified casualty figures and speculation about motives.");\n  if (input.mode === "myth" || input.mode === "legend") editorialWarnings.push("Clearly label this as mythology, folklore or a traditional account; versions may differ and it is not automatically historical fact.");
+  const lead = "Milo";
+  const sourceNotes = clean(input.sourceNotes || "");
+  const sourceUrls = (input.sourceUrls || []).filter((url) => /^https:\/\//i.test(url)).slice(0, 5);
+  const categoryLabel = NATIVE_CATEGORIES.find((item) => item.id === input.category)?.label || "General knowledge";
+  const editorialWarnings: string[] = [];
+  if (input.mode === "fact" && sourceUrls.length === 0 && !sourceNotes) editorialWarnings.push("Factual topic has no supplied sources. Research and verify every date, name, number and causal claim before publication.");
+  if (input.mode === "tragedy") editorialWarnings.push("Handle victims and survivors with dignity. Avoid graphic imagery, sensational hooks, unverified casualty figures and speculation about motives.");
+  if (input.mode === "myth" || input.mode === "legend") editorialWarnings.push("Clearly label this as mythology, folklore or a traditional account; versions may differ and it is not automatically historical fact.");
   let logline = "";
   let hook = "";
   let beats: Array<{ beat: string; narration: string; action: string; caption: string; sound: string }>;
