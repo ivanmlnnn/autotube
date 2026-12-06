@@ -2,7 +2,7 @@ services:
   autotube-engine:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.blender
     image: ivtech-autotube-engine:latest
     restart: unless-stopped
     environment:
