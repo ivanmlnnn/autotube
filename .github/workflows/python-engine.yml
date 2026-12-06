@@ -35,6 +35,7 @@ jobs:
       - name: Build worker container
         run: docker build -t ivtech-autotube-engine:test .
 
+  # Smoke-test the real background renderer with a headless OpenGL runtime.
   blender-smoke:
     runs-on: ubuntu-latest
     steps:
