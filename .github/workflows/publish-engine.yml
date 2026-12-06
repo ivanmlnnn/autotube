@@ -107,13 +107,13 @@ jobs:
           status=json.loads(Path(os.path.join(os.environ["RUNNER_TEMP"],"status.json")).read_text())
           assert status["audio"] == "local_espeak_ng_tts", status
           PY
-          ffprobe -v error -select_streams v:0 \
+          docker exec autotube-engine-smoke ffprobe -v error -select_streams v:0 \
             -show_entries stream=codec_name,width,height \
             -show_entries format=duration,size \
-            -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/probe.json"
-          ffprobe -v error -select_streams a:0 \
+            -of json "/data/jobs/$JOB_ID/animation.mp4" > "$RUNNER_TEMP/probe.json"
+          docker exec autotube-engine-smoke ffprobe -v error -select_streams a:0 \
             -show_entries stream=codec_name \
-            -of json "$RUNNER_TEMP/autotube-smoke.mp4" > "$RUNNER_TEMP/audio-probe.json"
+            -of json "/data/jobs/$JOB_ID/animation.mp4" > "$RUNNER_TEMP/audio-probe.json"
           cp "$RUNNER_TEMP/probe.json" /tmp/probe.json
           python - <<'PY'
           import json, os
