@@ -69,9 +69,11 @@ export default function AutomationPage() {
       await run("voice", "Indonesian voice", async () => {
         addLog("Render memakai eSpeak NG lokal saat ini; suara masih robotik, bukan neural TTS natural.");
       });
+      const renderPlan = planned;
+      if (!renderPlan) throw new Error("Story plan tidak tersedia untuk dirender.");
       let jobId = "";
       await run("render", "Blender 3D render", async () => {
-        const res = await fetch("/api/studio/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: planned.title, duration_seconds: planned.duration, voice: "id", scenes: planned.scenes.map((s: StoryScene) => ({ caption: s.caption || s.action, narration: s.narration, action: s.action, visualPrompt: s.visualPrompt, sound: s.sound, start: s.start, duration: s.duration })) }) });
+        const res = await fetch("/api/studio/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: renderPlan.title, duration_seconds: renderPlan.duration, voice: "id", scenes: renderPlan.scenes.map((s: StoryScene) => ({ caption: s.caption || s.action, narration: s.narration, action: s.action, visualPrompt: s.visualPrompt, sound: s.sound, start: s.start, duration: s.duration })) }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Render request gagal");
         jobId = data.jobId;
