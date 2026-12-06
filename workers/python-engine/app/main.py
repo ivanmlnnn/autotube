@@ -11,6 +11,8 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.visual_render import create_storyboard_frames
+
 APP_VERSION = "0.1.1"
 API_TOKEN = os.getenv("ENGINE_API_TOKEN", "")
 WORK_DIR = Path(os.getenv("WORK_DIR", "/tmp/ivtech-engine")).resolve()
@@ -47,6 +49,20 @@ class StoryPlan(BaseModel):
     ending_question: str
     qc_checks: list[str]
     generation_mode: str = "structured-planning; no external model API invoked"
+
+
+class StoryboardScene(BaseModel):
+    caption: str = Field(min_length=1, max_length=240)
+
+
+class StoryboardRenderRequest(BaseModel):
+    job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
+    title: str = Field(min_length=3, max_length=120)
+    scenes: list[StoryboardScene] = Field(min_length=4, max_length=12)
+    duration_seconds: int = Field(default=45, ge=15, le=90)
+    width: int = Field(default=720, ge=360, le=1080)
+    height: int = Field(default=1280, ge=640, le=1920)
+    fps: int = Field(default=24, ge=12, le=30)
 
 
 class RenderRequest(BaseModel):
@@ -143,6 +159,63 @@ def plan_story(request: PlanRequest, x_engine_token: str | None = Header(default
             "Captions are legible on a phone and remain inside safe margins.",
         ],
     )
+
+
+@app.post("/v1/render/storyboard")
+def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | None = Header(default=None)):
+    authorize(x_engine_token)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise HTTPException(status_code=503, detail="FFmpeg is not installed in this worker image")
+    root = WORK_DIR.resolve()
+    job_dir = (root / request.job_id).resolve()
+    if root not in job_dir.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    job_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        frames = create_storyboard_frames(
+            job_dir,
+            request.title,
+            [scene.model_dump() for scene in request.scenes],
+        )
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=f"Could not create storyboard frames: {error}")
+    list_file = job_dir / "storyboard.txt"
+    output = job_dir / "storyboard.mp4"
+    seconds_per_scene = request.duration_seconds / len(frames)
+    def quote_concat_path(path: Path) -> str:
+        return path.as_posix().replace("'", "'\\''")
+    entries = []
+    for frame in frames:
+        entries.append(f"file '{quote_concat_path(frame)}'\\n")
+        entries.append(f"duration {seconds_per_scene:.4f}\\n")
+    entries.append(f"file '{quote_concat_path(frames[-1])}'\\n")
+    list_file.write_text("".join(entries), encoding="utf-8")
+    command = [
+        ffmpeg, "-hide_banner", "-y", "-f", "concat", "-safe", "0",
+        "-i", str(list_file), "-t", str(request.duration_seconds),
+        "-vf",
+        f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
+        f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p",
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "-movflags", "+faststart", str(output),
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=408, detail="Storyboard render exceeded the 5-minute limit")
+    if result.returncode or not output.is_file() or output.stat().st_size == 0:
+        raise HTTPException(status_code=422, detail={"message": "Storyboard render failed", "stderr": result.stderr[-2500:]})
+    return {
+        "ok": True,
+        "job_id": request.job_id,
+        "render_type": "procedural_stickman_storyboard",
+        "audio": "none",
+        "model_generated_visuals": False,
+        "output_path": str(output),
+        "bytes": output.stat().st_size,
+        "duration_seconds": request.duration_seconds,
+    }
 
 
 @app.post("/v1/render/concat")
