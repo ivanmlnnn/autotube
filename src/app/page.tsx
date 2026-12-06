@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Scene = {
   number: number;
@@ -252,7 +253,7 @@ export default function Home() {
           <h1 className="hero-title">AUTOTUBE <span>NATIVE STUDIO</span></h1>
           <p className="muted">Satu pusat kendali untuk merancang dan mengelola produksi Stickman Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small></div>
+        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#a9e8c2",textDecoration:"underline"}}>Open Automation Workflow →</Link></div>
       </header>
 
       <section className="stats-grid">
