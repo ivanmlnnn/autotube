@@ -73,6 +73,7 @@ export default function Home() {
   const [sourceNotes, setSourceNotes] = useState("");
   const [sourceUrls, setSourceUrls] = useState("");
   const [duration, setDuration] = useState(45);
+  const [voice, setVoice] = useState("en-us");
   const [story, setStory] = useState<Story | null>(null);
   const [drafts, setDrafts] = useState<Story[]>([]);
   const [loading, setLoading] = useState(false);
@@ -179,7 +180,7 @@ export default function Home() {
         body: JSON.stringify({
           title: story.title,
           duration_seconds: story.duration,
-          voice: "en-us",
+          voice,
           scenes: story.scenes.map((scene) => ({
             caption: scene.caption || scene.action,
             narration: scene.narration,
@@ -269,6 +270,7 @@ export default function Home() {
             <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
             <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
+          <div className="field-row"><div><label htmlFor="voice">Narration voice</label><select id="voice" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="id">Bahasa Indonesia (local TTS)</option><option value="en-us">English (US)</option><option value="en-gb">English (UK)</option><option value="en-au">English (Australia)</option></select></div><div className="muted helper">Voice selection applies to the render. Story text is currently generated in English.</div></div>
           <div className="section-head"><label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label><button className="secondary" onClick={findSources} disabled={researching}>{researching ? "Searching sources..." : "Find source leads"}</button></div>
           <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Paste verified dates, names, evidence, disputed claims and context..." rows={3} maxLength={5000} />
           <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
@@ -285,7 +287,7 @@ export default function Home() {
               ["01", "Story engine", "Generate hook, narration and story beats."],
               ["02", "Storyboard", "Build six timed scenes with visual direction."],
               ["03", "Asset generation", "Next milestone: local/open-weight image and motion models."],
-              ["04", "Voice & sound", "Local eSpeak NG English narration is integrated; licensed music is not bundled."],
+              ["04", "Voice & sound", "Local eSpeak NG voice options include Indonesian and English; script localization and licensed music are still pending."],
               ["05", "Render worker", "Async Python + FFmpeg MP4 pipeline with status polling and download proxy."],
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
