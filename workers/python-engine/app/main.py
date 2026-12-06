@@ -70,12 +70,23 @@ class StoryboardRenderRequest(BaseModel):
     voice: Literal["id", "en-us", "en-gb", "en-au"] = "id"
 
 
+class BlenderStoryScene(BaseModel):
+    caption: str = Field(default="", max_length=240)
+    narration: str = Field(default="", max_length=700)
+    action: str = Field(default="", max_length=500)
+    visual_prompt: str = Field(default="", max_length=700)
+    sound: str = Field(default="", max_length=240)
+    start: float | None = Field(default=None, ge=0, le=60)
+    duration: float | None = Field(default=None, ge=0.5, le=60)
+
+
 class BlenderRenderRequest(BaseModel):
     job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
     title: str = Field(default="IVTECH STORY", min_length=3, max_length=120)
     duration_seconds: int = Field(default=12, ge=5, le=60)
     fps: int = Field(default=24, ge=12, le=30)
     resolution_percentage: int = Field(default=100, ge=20, le=100, multiple_of=5)
+    scenes: list[BlenderStoryScene] = Field(default_factory=list, max_length=12)
 
 
 class RenderRequest(BaseModel):
@@ -316,7 +327,7 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
         output = (job_dir / "animation.mp4").resolve()
         if WORK_DIR.resolve() not in output.parents:
             raise RuntimeError("Invalid render output path")
-        command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps), "--resolution-percentage", str(request.resolution_percentage)]
+        story_path = job_dir / "story.json"\n        story_path.write_text(json.dumps({"title": request.title, "scenes": [scene.model_dump() for scene in request.scenes]}, ensure_ascii=False), encoding="utf-8")\n        command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps), "--resolution-percentage", str(request.resolution_percentage), "--story-json", str(story_path)]
         result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
         if result.returncode or not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError("Blender render failed: " + (result.stderr or result.stdout)[-2500:])
