@@ -70,6 +70,13 @@ class StoryboardRenderRequest(BaseModel):
     voice: Literal["id", "en-us", "en-gb", "en-au"] = "id"
 
 
+class BlenderRenderRequest(BaseModel):
+    job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
+    title: str = Field(default="IVTECH STORY", min_length=3, max_length=120)
+    duration_seconds: int = Field(default=12, ge=5, le=60)
+    fps: int = Field(default=24, ge=12, le=30)
+
+
 class RenderRequest(BaseModel):
     job_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{6,80}$")
     clips: list[str] = Field(min_length=1, max_length=30)
@@ -297,6 +304,25 @@ def _run_storyboard_job(request: StoryboardRenderRequest, job_dir: Path) -> None
         })
 
 
+def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
+    _write_job_status(job_dir, {"status": "running", "job_id": request.job_id, "engine": "blender"})
+    try:
+        blender = os.getenv("BLENDER_BIN") or shutil.which("blender")
+        if not blender:
+            raise RuntimeError("Blender is not installed in this worker image")
+        script = Path(__file__).with_name("blender_scene.py").resolve()
+        output = (job_dir / "animation.mp4").resolve()
+        if WORK_DIR.resolve() not in output.parents:
+            raise RuntimeError("Invalid render output path")
+        command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps)]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
+        if result.returncode or not output.is_file() or output.stat().st_size < 1024:
+            raise RuntimeError("Blender render failed: " + (result.stderr or result.stdout)[-2500:])
+        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, "render_type": "procedural_3d_stickman", "model_generated_visuals": False, "audio": "not_yet_integrated", "width": 1080, "height": 1920, "fps": request.fps, "duration_seconds": request.duration_seconds, "bytes": output.stat().st_size, "artifact": "animation.mp4"})
+    except Exception as error:
+        _write_job_status(job_dir, {"status": "failed", "job_id": request.job_id, "error": str(error)[:2500]})
+
+
 @app.post("/v1/render/storyboard", status_code=202)
 def render_storyboard(
     request: StoryboardRenderRequest,
@@ -339,8 +365,43 @@ def storyboard_job_status(job_id: str, x_engine_token: str | None = Header(defau
     except (OSError, json.JSONDecodeError):
         raise HTTPException(status_code=500, detail="Job status is unreadable")
     if status.get("status") == "completed":
-        status["download_url"] = f"/v1/jobs/{job_id}/storyboard"
+        status["download_url"] = f"/v1/jobs/{job_id}/3d" if status.get("artifact") == "animation.mp4" else f"/v1/jobs/{job_id}/storyboard"
     return status
+
+
+@app.post("/v1/render/3d", status_code=202)
+def render_3d(request: BlenderRenderRequest, background_tasks: BackgroundTasks, x_engine_token: str | None = Header(default=None)):
+    authorize(x_engine_token)
+    root = WORK_DIR.resolve()
+    job_dir = (root / request.job_id).resolve()
+    if root not in job_dir.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    job_dir.mkdir(parents=True, exist_ok=True)
+    if (job_dir / "status.json").exists():
+        raise HTTPException(status_code=409, detail="Job id already exists")
+    _write_job_status(job_dir, {"status": "queued", "job_id": request.job_id, "engine": "blender"})
+    background_tasks.add_task(_render_3d_job, request, job_dir)
+    return {"ok": True, "job_id": request.job_id, "status": "queued", "status_url": "/v1/jobs/" + request.job_id}
+
+
+@app.get("/v1/jobs/{job_id}/3d")
+def download_3d(job_id: str, x_engine_token: str | None = Header(default=None)):
+    authorize(x_engine_token)
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{6,80}", job_id):
+        raise HTTPException(status_code=400, detail="Invalid job id")
+    root = WORK_DIR.resolve()
+    output = (root / job_id / "animation.mp4").resolve()
+    if root not in output.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    status_path = output.parent / "status.json"
+    if not status_path.is_file():
+        raise HTTPException(status_code=404, detail="3D animation not found")
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    if status.get("status") in {"queued", "running"}:
+        raise HTTPException(status_code=409, detail="3D render is still running")
+    if status.get("status") != "completed" or not output.is_file():
+        raise HTTPException(status_code=422, detail="3D render failed")
+    return FileResponse(path=output, media_type="video/mp4", filename=job_id + "-3d.mp4", headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/v1/jobs/{job_id}/storyboard")
