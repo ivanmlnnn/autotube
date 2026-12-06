@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.visual_render import create_storyboard_frames
 
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 API_TOKEN = os.getenv("ENGINE_API_TOKEN", "")
 WORK_DIR = Path(os.getenv("WORK_DIR", "/tmp/ivtech-engine")).resolve()
 WORK_DIR.mkdir(parents=True, exist_ok=True)
