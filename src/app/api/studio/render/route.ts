@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 
 const WORKER_URL = process.env.ENGINE_API_URL?.replace(/\/$/, "");
 const WORKER_TOKEN = process.env.ENGINE_API_TOKEN;
+const RENDER_MODE = process.env.ENGINE_RENDER_MODE === "3d" ? "3d" : "storyboard";
 
 export async function POST(request: NextRequest) {
   if (!WORKER_URL || !WORKER_TOKEN) {
@@ -48,19 +49,14 @@ export async function POST(request: NextRequest) {
   }
   const jobId = crypto.randomUUID().replaceAll("-", "");
   try {
-    const upstream = await fetch(`${WORKER_URL}/v1/render/storyboard`, {
+    const endpoint = RENDER_MODE === "3d" ? "/v1/render/3d" : "/v1/render/storyboard";
+    const renderPayload = RENDER_MODE === "3d"
+      ? { job_id: jobId, title, duration_seconds: Math.min(duration, 60), fps: 24 }
+      : { job_id: jobId, title, scenes: safeScenes, duration_seconds: duration, width: 720, height: 1280, fps: 24, voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us" };
+    const upstream = await fetch(`${WORKER_URL}${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Engine-Token": WORKER_TOKEN },
-      body: JSON.stringify({
-        job_id: jobId,
-        title,
-        scenes: safeScenes,
-        duration_seconds: duration,
-        width: 720,
-        height: 1280,
-        fps: 24,
-        voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us",
-      }),
+      body: JSON.stringify(renderPayload),
       cache: "no-store",
       signal: AbortSignal.timeout(310_000),
     });
@@ -74,8 +70,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       jobId,
-      renderType: result.render_type,
-      audio: result.audio,
+      renderType: RENDER_MODE === "3d" ? "procedural_3d_stickman" : result.render_type,
+      audio: RENDER_MODE === "3d" ? "not_yet_integrated" : result.audio,
       bytes: result.bytes,
       downloadUrl: `/api/studio/render/${jobId}`,
     }, { headers: { "Cache-Control": "no-store" } });
