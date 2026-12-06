@@ -79,12 +79,12 @@ jobs:
           for attempt in $(seq 1 180); do
             curl --fail --silent -H "X-Engine-Token: $TOKEN" \
               "http://127.0.0.1:8080/v1/jobs/$JOB_ID" > "$RUNNER_TEMP/status.json"
-            STATUS="$(python -c 'import json; print(json.load(open("'"$RUNNER_TEMP"'/status.json"))["status"])')"
+            STATUS="$(python -c "import json,os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'status.json')))['status'])")"
             if [ "$STATUS" = "completed" ]; then break; fi
             if [ "$STATUS" = "failed" ]; then cat "$RUNNER_TEMP/status.json"; exit 1; fi
             sleep 2
           done
-          test "$(python -c 'import json; print(json.load(open("'"$RUNNER_TEMP"'/status.json"))["status"])')" = "completed"
+          test "$(python -c "import json,os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'status.json')))['status'])")" = "completed"
           curl --fail --silent --show-error -H "X-Engine-Token: $TOKEN" \
             "http://127.0.0.1:8080/v1/jobs/$JOB_ID/3d" \
             --output "$RUNNER_TEMP/autotube-smoke.mp4"
