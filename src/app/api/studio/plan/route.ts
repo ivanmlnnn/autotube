@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     const duration = Number(input.duration);
     const category = input.category;
     const mode = input.mode;
+    const language = input.language === "en" ? "en" : "id";
     const sourceNotes = typeof input.sourceNotes === "string" ? input.sourceNotes.slice(0, 5000) : "";
     const sourceUrls =
       typeof input.sourceUrls === "string"
@@ -83,6 +84,7 @@ export async function POST(request: NextRequest) {
       sourceUrls,
       pillar: pillar as NativePillar,
       duration: duration as 35 | 45 | 55,
+      language,
     });
     return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   } catch {
