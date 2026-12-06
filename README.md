@@ -42,3 +42,12 @@ See `.env.example`. Never prefix secrets with `NEXT_PUBLIC_` or commit real valu
 
 ## Security
 The episode listing API requires `AUTOTUBE_INTERNAL_READ_TOKEN` as a Bearer token. Keep it server-side. Do not expose it in browser JavaScript.
+
+## Python engine contract tests
+Run from `workers/python-engine` after installing `requirements.txt`:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+These tests cover request validation and render filename/clip-count constraints. They do not prove that a hosted renderer or visual-generation model is deployed.
