@@ -38,8 +38,14 @@ def material(name, color, metallic=0.0, roughness=0.65, emission=0.0):
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
     if emission:
-        bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = emission
+        # Blender 3.x exposed the Principled BSDF emission socket as "Emission";
+        # Blender 4.x renamed it to "Emission Color". Support both package versions.
+        emission_socket = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+        if emission_socket is not None:
+            emission_socket.default_value = (*color, 1.0)
+        strength_socket = bsdf.inputs.get("Emission Strength")
+        if strength_socket is not None:
+            strength_socket.default_value = emission
     return mat
 
 
@@ -203,7 +209,14 @@ def main():
     scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
     scene.render.filepath = str(output)
     scene.world.color = (.008, .018, .022)
-    scene.view_settings.view_transform = "AgX"
+    # AgX is not present in every distro-packaged Blender version.
+    view_transform_items = bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items
+    view_transforms = {item.identifier for item in view_transform_items}
+    scene.view_settings.view_transform = (
+        "AgX" if "AgX" in view_transforms else
+        "Filmic" if "Filmic" in view_transforms else
+        "Standard"
+    )
 
     # Animate full-body acting beats and articulated limbs with looping walk/gesture keys.
     for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
