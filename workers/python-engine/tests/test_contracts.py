@@ -1,9 +1,13 @@
+import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+import app.main as engine
 from app.main import PlanRequest, RenderRequest, StoryboardRenderRequest, _concat_manifest
 from app.visual_render import create_storyboard_frames
 
@@ -94,6 +98,52 @@ class RequestContractTests(unittest.TestCase):
             from PIL import Image
             with Image.open(frames[0]) as image:
                 self.assertEqual(image.size, (720, 1280))
+
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("espeak-ng"), "FFmpeg and espeak-ng are required")
+    def test_authenticated_storyboard_renders_and_downloads_mp4(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(engine, "API_TOKEN", "test-secret"), patch.object(engine, "WORK_DIR", Path(temp_dir)):
+                client = TestClient(engine.app)
+                payload = {
+                    "job_id": "integration_123",
+                    "title": "The clue in the old letter",
+                    "duration_seconds": 15,
+                    "scenes": [
+                        {"caption": f"Scene {i}", "narration": f"This is narration for scene number {i}."}
+                        for i in range(1, 5)
+                    ],
+                }
+                response = client.post(
+                    "/v1/render/storyboard",
+                    json=payload,
+                    headers={"X-Engine-Token": "test-secret"},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                result = response.json()
+                self.assertEqual(result["audio"], "local_espeak_ng_tts")
+                self.assertGreater(result["bytes"], 1000)
+
+                download = client.get(
+                    "/v1/jobs/integration_123/storyboard",
+                    headers={"X-Engine-Token": "test-secret"},
+                )
+                self.assertEqual(download.status_code, 200)
+                self.assertEqual(download.headers["content-type"], "video/mp4")
+                self.assertGreater(len(download.content), 1000)
+
+    def test_render_endpoint_rejects_missing_auth(self):
+        with patch.object(engine, "API_TOKEN", "test-secret"):
+            client = TestClient(engine.app)
+            response = client.post(
+                "/v1/render/storyboard",
+                json={
+                    "job_id": "job_123456",
+                    "title": "A short story",
+                    "scenes": [{"caption": f"Scene {i}"} for i in range(4)],
+                },
+            )
+            self.assertEqual(response.status_code, 401)
 
     def test_render_caps_clip_count(self):
         with self.assertRaises(ValidationError):
