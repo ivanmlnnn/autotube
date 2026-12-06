@@ -42,7 +42,15 @@ export async function POST(request: NextRequest) {
     const caption = typeof item.caption === "string" ? item.caption.trim().slice(0, 240) : "";
     const narration = typeof item.narration === "string" ? item.narration.trim().slice(0, 700) : "";
     if (!caption && !narration) return null;
-    return { caption: caption || narration.slice(0, 240), narration };
+    return {
+      caption: caption || narration.slice(0, 240),
+      narration,
+      action: typeof item.action === "string" ? item.action.trim().slice(0, 500) : "",
+      visualPrompt: typeof item.visualPrompt === "string" ? item.visualPrompt.trim().slice(0, 700) : "",
+      sound: typeof item.sound === "string" ? item.sound.trim().slice(0, 240) : "",
+      start: typeof item.start === "number" ? item.start : null,
+      duration: typeof item.duration === "number" ? item.duration : null,
+    };
   });
   if (safeScenes.some((scene) => scene === null)) {
     return NextResponse.json({ error: "Every scene needs a caption or narration." }, { status: 400 });
@@ -51,7 +59,7 @@ export async function POST(request: NextRequest) {
   try {
     const endpoint = RENDER_MODE === "3d" ? "/v1/render/3d" : "/v1/render/storyboard";
     const renderPayload = RENDER_MODE === "3d"
-      ? { job_id: jobId, title, duration_seconds: Math.min(duration, 60), fps: 24 }
+      ? { job_id: jobId, title, duration_seconds: Math.min(duration, 60), fps: 24, voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us", scenes: safeScenes.map((scene) => ({ caption: scene!.caption, narration: scene!.narration, action: scene!.action, visual_prompt: scene!.visualPrompt, sound: scene!.sound, start: scene!.start, duration: scene!.duration })) }
       : { job_id: jobId, title, scenes: safeScenes, duration_seconds: duration, width: 720, height: 1280, fps: 24, voice: voice === "id" || voice === "en-gb" || voice === "en-au" ? voice : "en-us" };
     const upstream = await fetch(`${WORKER_URL}${endpoint}`, {
       method: "POST",
@@ -71,7 +79,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       jobId,
       renderType: RENDER_MODE === "3d" ? "procedural_3d_stickman" : result.render_type,
-      audio: RENDER_MODE === "3d" ? "not_yet_integrated" : result.audio,
+      audio: result.audio ?? (RENDER_MODE === "3d" ? "not_yet_integrated" : "none"),
       bytes: result.bytes,
       downloadUrl: `/api/studio/render/${jobId}`,
     }, { headers: { "Cache-Control": "no-store" } });
