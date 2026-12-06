@@ -7,6 +7,18 @@ export const NATIVE_PILLARS = [
 ] as const;
 
 export type NativePillar = (typeof NATIVE_PILLARS)[number]["id"];
+export const NATIVE_CATEGORIES = [
+  { id: "indonesia_history", label: "Indonesian history & heroes" },
+  { id: "indonesia_legend", label: "Indonesian legends & folklore" },
+  { id: "world_mythology", label: "World mythology (Greek, Norse and more)" },
+  { id: "world_history", label: "World history & ancient civilizations" },
+  { id: "ancient_facts", label: "Archaeology & ancient-world facts" },
+  { id: "nature_disaster", label: "Nature, disasters & survival" },
+  { id: "science_facts", label: "Science & surprising facts" },
+  { id: "open_topic", label: "Any topic / editorial pick" },
+] as const;
+export type NativeCategory = (typeof NATIVE_CATEGORIES)[number]["id"];
+export type StoryMode = "fact" | "myth" | "legend" | "inspired" | "tragedy";
 
 export type NativeScene = {
   number: number;
@@ -50,7 +62,7 @@ export function generateNativeStory(input: {
 }): NativeStory {
   const topic = clean(input.topic);
   const topicLabel = topic.replace(/[.!?]+$/, "");
-  const lead = "Milo";
+  const lead = "Milo";\n  const sourceNotes = clean(input.sourceNotes || "");\n  const sourceUrls = (input.sourceUrls || []).filter((url) => /^https:\/\//i.test(url)).slice(0, 5);\n  const categoryLabel = NATIVE_CATEGORIES.find((item) => item.id === input.category)?.label || "General knowledge";\n  const editorialWarnings: string[] = [];\n  if (input.mode === "fact" && sourceUrls.length === 0 && !sourceNotes) editorialWarnings.push("Factual topic has no supplied sources. Research and verify every date, name, number and causal claim before publication.");\n  if (input.mode === "tragedy") editorialWarnings.push("Handle victims and survivors with dignity. Avoid graphic imagery, sensational hooks, unverified casualty figures and speculation about motives.");\n  if (input.mode === "myth" || input.mode === "legend") editorialWarnings.push("Clearly label this as mythology, folklore or a traditional account; versions may differ and it is not automatically historical fact.");
   let logline = "";
   let hook = "";
   let beats: Array<{ beat: string; narration: string; action: string; caption: string; sound: string }>;
@@ -129,6 +141,34 @@ export function generateNativeStory(input: {
       ];
   }
 
+  if (input.mode === "fact" || input.mode === "tragedy") {
+    logline = `A source-led explainer about “${topicLabel}” in the context of ${categoryLabel.toLowerCase()}.`;
+    hook = `The story behind ${topicLabel} is more complicated than the version most people hear.`;
+    clues = ["Establish the time, place and people involved using reliable sources.", "Separate confirmed evidence from disputed interpretations and unknowns."];
+    reveal = "The strongest takeaway comes from what the evidence actually supports—not from an invented twist.";
+    beats = [
+      { beat: "HOOK", narration: hook, action: "Open with a respectful, visually clear scene-setting image tied to the topic.", caption: "What really happened?", sound: "Restrained cinematic opening." },
+      { beat: "CONTEXT", narration: `First, establish the setting and explain why ${topicLabel} matters. Use only details supported by the research notes and sources.`, action: "Show a simple map, timeline or location illustration; avoid fabricated archival imagery.", caption: "Start with the context.", sound: "Low documentary pulse." },
+      { beat: "EVIDENCE", narration: "Next, present the best-supported detail and identify where the evidence comes from.", action: "Show a clean timeline, source document or labelled reconstruction.", caption: "What can we verify?", sound: "Subtle information cue." },
+      { beat: "COMPLICATION", narration: "Then explain what is disputed, uncertain or commonly misunderstood. Do not turn uncertainty into certainty.", action: "Contrast confirmed evidence with clearly marked open questions.", caption: "Not everything is settled.", sound: "Measured tension." },
+      { beat: "TAKEAWAY", narration: `${reveal} The source trail matters as much as the story.`, action: "Return to the map or timeline and highlight the most reliable conclusion.", caption: "Follow the evidence.", sound: "Thoughtful resolution." },
+      { beat: "QUESTION", narration: "What part of this story should we investigate more deeply?", action: "End on a respectful, non-sensational image related to the topic.", caption: "What should we explore next?", sound: "Soft clean ending." },
+    ];
+  } else if (input.mode === "myth" || input.mode === "legend") {
+    logline = `A retelling of ${topicLabel}, presented as ${input.mode === "myth" ? "mythology" : "folklore"} rather than verified modern history.`;
+    hook = `Before this became a legend, people told a story about ${topicLabel}.`;
+    clues = ["Introduce the cultural setting and the source tradition.", "Show the symbolic object, figure or choice that shapes the tale."];
+    reveal = "The meaning of the tale lies in the values and fears it preserved across generations.";
+    beats = [
+      { beat: "HOOK", narration: hook, action: "Reveal an atmospheric, original illustration inspired by the relevant tradition.", caption: "A story passed through time.", sound: "Mythic opening tone." },
+      { beat: "SETTING", narration: `In this traditional account, the world of ${topicLabel} is shaped by powers, people and beliefs from its culture.`, action: "Establish the landscape and cultural setting with respectful visual motifs.", caption: "Enter the old world.", sound: "Atmospheric ambience." },
+      { beat: "SIGN", narration: "A sign, prophecy or unusual event sets the central conflict in motion, as told in this version.", action: "Introduce the key symbol and protagonist.", caption: "Then came the sign.", sound: "Mystery chime." },
+      { beat: "CHOICE", narration: "The central figure must make a choice, and that choice changes the fate of the tale.", action: "Show the dilemma through expressive character staging.", caption: "One choice changes all.", sound: "Rising orchestral tension." },
+      { beat: "MEANING", narration: `${reveal} Different tellings may preserve different details.`, action: "Show the symbolic consequence and the tradition's cultural context.", caption: "A myth carries meaning.", sound: "Warm mythic resolution." },
+      { beat: "QUESTION", narration: "Which version of this legend have you heard?", action: "End on an original symbolic tableau.", caption: "Which version do you know?", sound: "Soft ending." },
+    ];
+  }
+
   const durationWeights = [0.08, 0.14, 0.19, 0.22, 0.25, 0.12];
   let cursor = 0;
   const scenes = beats.map((item, index) => {
@@ -142,7 +182,7 @@ export function generateNativeStory(input: {
       duration: segment,
       narration: item.narration,
       action: item.action,
-      visualPrompt: `Original minimal 2D stickman animation, recurring character ${lead} with consistent round white head, thin black limbs and a distinctive green scarf; ${item.action} Vertical 9:16, high contrast, simple readable background, clear silhouette, smooth limited animation, centered safe composition, no text, no logo, no watermark.`,
+      visualPrompt: `Original minimal 2D stickman documentary animation, recurring character ${lead} with consistent round white head, thin black limbs and a distinctive green scarf; category: ${categoryLabel}; ${item.action} Vertical 9:16, high contrast, respectful non-graphic reconstruction, clear silhouette, simple readable background, centered safe composition, no text, no logo, no watermark. Never present generated scenes as authentic archival footage.`,
       caption: item.caption,
       sound: item.sound,
     };
@@ -174,7 +214,7 @@ export function generateNativeStory(input: {
       "Captions are short, readable and inside mobile safe margins.",
       "Narration duration must be checked against the actual recorded voice.",
       "Use original or properly licensed visuals, voices, music and sound effects.",
-      "Human review required before rendering or publishing.",
+      "Human review required before rendering or publishing.",\n      "Verify factual claims against primary or reputable sources; supplied links are references, not automatic fact-check approval.",\n      "Clearly distinguish documented history, disputed claims, folklore, mythology and fictional dramatization.",\n      ...(input.mode === "tragedy" ? ["No graphic depictions or exploitative treatment of victims and survivors."] : []),
     ],
     createdAt: new Date().toISOString(),
   };
