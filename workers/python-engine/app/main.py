@@ -86,6 +86,7 @@ class BlenderRenderRequest(BaseModel):
     duration_seconds: int = Field(default=12, ge=5, le=60)
     fps: int = Field(default=24, ge=12, le=30)
     resolution_percentage: int = Field(default=100, ge=20, le=100, multiple_of=5)
+    voice: Literal["id", "en-us", "en-gb", "en-au"] = "id"
     scenes: list[BlenderStoryScene] = Field(default_factory=list, max_length=12)
 
 
@@ -336,7 +337,25 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
         result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
         if result.returncode or not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError("Blender render failed: " + (result.stderr or result.stdout)[-2500:])
-        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, "render_type": "procedural_3d_stickman", "model_generated_visuals": False, "audio": "not_yet_integrated", "width": 1080, "height": 1920, "fps": request.fps, "duration_seconds": request.duration_seconds, "bytes": output.stat().st_size, "artifact": "animation.mp4"})
+        audio_state = "none"
+        if any(scene.narration.strip() for scene in request.scenes):
+            voiceover = _make_voiceover(job_dir, request.scenes, request.voice, request.duration_seconds)
+            if voiceover:
+                ffmpeg = shutil.which("ffmpeg")
+                if not ffmpeg:
+                    raise RuntimeError("FFmpeg is required to mux the narration track")
+                muxed = job_dir / "animation-with-audio.mp4"
+                mux = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-y", "-i", str(output), "-i", str(voiceover),
+                     "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
+                     "-b:a", "128k", "-t", str(request.duration_seconds), "-movflags", "+faststart", str(muxed)],
+                    capture_output=True, text=True, timeout=300, check=False,
+                )
+                if mux.returncode or not muxed.is_file() or muxed.stat().st_size < 1024:
+                    raise RuntimeError("Narration mux failed: " + mux.stderr[-2000:])
+                muxed.replace(output)
+                audio_state = "local_espeak_ng_tts"
+        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, "render_type": "procedural_3d_stickman", "model_generated_visuals": False, "audio": audio_state, "width": 1080, "height": 1920, "fps": request.fps, "duration_seconds": request.duration_seconds, "bytes": output.stat().st_size, "artifact": "animation.mp4"})
     except Exception as error:
         _write_job_status(job_dir, {"status": "failed", "job_id": request.job_id, "error": str(error)[:2500]})
 
