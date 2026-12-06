@@ -72,7 +72,7 @@ export default function AutomationPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Render request gagal");
         jobId = data.jobId;
-        addLog("Job " + jobId + " masuk antrean render.");
+        addLog("Job " + jobId + " masuk antrean render. Halaman akan memeriksa status hingga MP4 siap.");
         let ready = false;
         for (let attempt = 0; attempt < 900; attempt++) {
           await new Promise((resolve) => window.setTimeout(resolve, 2000));
@@ -80,10 +80,10 @@ export default function AutomationPage() {
           const status = await statusRes.json();
           if (!statusRes.ok) throw new Error(status.error || "Status render tidak tersedia");
           if (status.status === "completed") { ready = true; break; }
-          if (status.status === "failed") throw new Error(status.error || "Render gagal");
+          if (status.status === "failed") throw new Error(typeof status.error === "string" ? status.error : "Render gagal. Periksa log engine.");
         }
         if (!ready) throw new Error("Render masih berjalan; batas tunggu habis.");
-        setVideoUrl("/api/studio/render/" + jobId);
+        setVideoUrl("/api/studio/render/" + jobId + "?inline=1");
       });
       setNode("qc", "warning");
       addLog("Quality gate menunggu pemeriksaan manusia. Preview MP4 tersedia.");
