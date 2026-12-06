@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const WORKER_URL = process.env.ENGINE_API_URL?.replace(/\/$/, "");
+const WORKER_TOKEN = process.env.ENGINE_API_TOKEN;
+
+export async function POST(request: NextRequest) {
+  if (!WORKER_URL || !WORKER_TOKEN) {
+    return NextResponse.json(
+      { error: "Render worker belum dikonfigurasi. ENGINE_API_URL dan ENGINE_API_TOKEN wajib tersedia di deployment." },
+      { status: 503 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Body must be an object." }, { status: 400 });
+  }
+
+  const input = body as Record<string, unknown>;
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const duration = Number(input.duration_seconds);
+  const scenes = input.scenes;
+  const voice = input.voice;
+  if (title.length < 3 || title.length > 120 || ![35, 45, 55].includes(duration)) {
+    return NextResponse.json({ error: "Title or duration is invalid." }, { status: 400 });
+  }
+  if (!Array.isArray(scenes) || scenes.length < 4 || scenes.length > 12) {
+    return NextResponse.json({ error: "Storyboard must contain 4–12 scenes." }, { status: 400 });
+  }
+  const safeScenes = scenes.map((scene) => {
+    if (!scene || typeof scene !== "object") return null;
+    const item = scene as Record<string, unknown>;
+    const caption = typeof item.caption === "string" ? item.caption.trim().slice(0, 240) : "";
+    const narration = typeof item.narration === "string" ? item.narration.trim().slice(0, 700) : "";
+    if (!caption && !narration) return null;
+    return { caption: caption || narration.slice(0, 240), narration };
+  });
+  if (safeScenes.some((scene) => scene === null)) {
+    return NextResponse.json({ error: "Every scene needs a caption or narration." }, { status: 400 });
+  }
+  const jobId = crypto.randomUUID().replaceAll("-", "");
+  try {
+    const upstream = await fetch(`${WORKER_URL}/v1/render/storyboard`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Engine-Token": WORKER_TOKEN },
+      body: JSON.stringify({
+        job_id: jobId,
+        title,
+        scenes: safeScenes,
+        duration_seconds: duration,
+        width: 720,
+        height: 1280,
+        fps: 24,
+        voice: voice === "en-gb" || voice === "en-au" ? voice : "en-us",
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(310_000),
+    });
+    const result = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      return NextResponse.json(
+        { error: typeof result.detail === "string" ? result.detail : "Worker render failed." },
+        { status: upstream.status },
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      jobId,
+      renderType: result.render_type,
+      audio: result.audio,
+      bytes: result.bytes,
+      downloadUrl: `/api/studio/render/${jobId}`,
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const message = error instanceof Error && error.name === "TimeoutError"
+      ? "Render timed out. Try a shorter storyboard."
+      : "Render worker is unreachable.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}
