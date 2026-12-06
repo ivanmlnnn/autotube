@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -9,7 +10,7 @@ import wave
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -213,23 +214,20 @@ def _make_voiceover(job_dir: Path, scenes: list[StoryboardScene], voice: str) ->
     return combined
 
 
-@app.post("/v1/render/storyboard")
-def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | None = Header(default=None)):
-    authorize(x_engine_token)
+def _write_job_status(job_dir: Path, status: dict) -> None:
+    status_path = job_dir / "status.json"
+    temporary = job_dir / "status.tmp"
+    temporary.write_text(json.dumps(status, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(status_path)
+
+
+def _render_storyboard_job(request: StoryboardRenderRequest, job_dir: Path) -> dict:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        raise HTTPException(status_code=503, detail="FFmpeg is not installed in this worker image")
-    root = WORK_DIR.resolve()
-    job_dir = (root / request.job_id).resolve()
-    if root not in job_dir.parents:
-        raise HTTPException(status_code=400, detail="Invalid job directory")
-    job_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        frames = create_storyboard_frames(
-            job_dir, request.title, [scene.model_dump() for scene in request.scenes],
-        )
-    except (OSError, ValueError) as error:
-        raise HTTPException(status_code=422, detail=f"Could not create storyboard frames: {error}")
+        raise RuntimeError("FFmpeg is not installed in this worker image")
+    frames = create_storyboard_frames(
+        job_dir, request.title, [scene.model_dump() for scene in request.scenes],
+    )
     list_file = job_dir / "storyboard.txt"
     output = job_dir / "storyboard.mp4"
     seconds_per_scene = request.duration_seconds / len(frames)
@@ -257,20 +255,75 @@ def render_storyboard(request: StoryboardRenderRequest, x_engine_token: str | No
     else:
         command.append("-an")
     command.extend(["-movflags", "+faststart", str(output)])
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
-    except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=408, detail="Storyboard render exceeded the 5-minute limit")
+    result = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
     if result.returncode or not output.is_file() or output.stat().st_size == 0:
-        raise HTTPException(status_code=422, detail={"message": "Storyboard render failed", "stderr": result.stderr[-2500:]})
+        raise RuntimeError("FFmpeg render failed: " + result.stderr[-2500:])
     return {
-        "ok": True, "job_id": request.job_id,
         "render_type": "procedural_stickman_storyboard",
         "audio": "local_espeak_ng_tts" if voiceover else "none",
         "model_generated_visuals": False,
-        "output_path": str(output), "bytes": output.stat().st_size,
+        "bytes": output.stat().st_size,
         "duration_seconds": request.duration_seconds,
     }
+
+
+def _run_storyboard_job(request: StoryboardRenderRequest, job_dir: Path) -> None:
+    _write_job_status(job_dir, {"status": "running", "job_id": request.job_id})
+    try:
+        result = _render_storyboard_job(request, job_dir)
+        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, **result})
+    except Exception as error:
+        _write_job_status(job_dir, {
+            "status": "failed",
+            "job_id": request.job_id,
+            "error": str(error)[:2500],
+        })
+
+
+@app.post("/v1/render/storyboard", status_code=202)
+def render_storyboard(
+    request: StoryboardRenderRequest,
+    background_tasks: BackgroundTasks,
+    x_engine_token: str | None = Header(default=None),
+):
+    authorize(x_engine_token)
+    root = WORK_DIR.resolve()
+    job_dir = (root / request.job_id).resolve()
+    if root not in job_dir.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    job_dir.mkdir(parents=True, exist_ok=True)
+    status_path = job_dir / "status.json"
+    if status_path.exists():
+        raise HTTPException(status_code=409, detail="Job id already exists")
+    _write_job_status(job_dir, {"status": "queued", "job_id": request.job_id})
+    background_tasks.add_task(_run_storyboard_job, request, job_dir)
+    return {
+        "ok": True,
+        "job_id": request.job_id,
+        "status": "queued",
+        "status_url": f"/v1/jobs/{request.job_id}",
+    }
+
+
+@app.get("/v1/jobs/{job_id}")
+def storyboard_job_status(job_id: str, x_engine_token: str | None = Header(default=None)):
+    authorize(x_engine_token)
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{6,80}", job_id):
+        raise HTTPException(status_code=400, detail="Invalid job id")
+    root = WORK_DIR.resolve()
+    job_dir = (root / job_id).resolve()
+    if root not in job_dir.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    status_path = job_dir / "status.json"
+    if not status_path.is_file():
+        raise HTTPException(status_code=404, detail="Job not found")
+    try:
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=500, detail="Job status is unreadable")
+    if status.get("status") == "completed":
+        status["download_url"] = f"/v1/jobs/{job_id}/storyboard"
+    return status
 
 
 @app.get("/v1/jobs/{job_id}/storyboard")
@@ -280,8 +333,16 @@ def download_storyboard(job_id: str, x_engine_token: str | None = Header(default
         raise HTTPException(status_code=400, detail="Invalid job id")
     root = WORK_DIR.resolve()
     output = (root / job_id / "storyboard.mp4").resolve()
-    if root not in output.parents or not output.is_file():
+    if root not in output.parents:
+        raise HTTPException(status_code=400, detail="Invalid job directory")
+    status_path = output.parent / "status.json"
+    if not status_path.is_file():
         raise HTTPException(status_code=404, detail="Storyboard video not found")
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    if status.get("status") == "queued" or status.get("status") == "running":
+        raise HTTPException(status_code=409, detail="Storyboard render is still running")
+    if status.get("status") != "completed" or not output.is_file():
+        raise HTTPException(status_code=422, detail="Storyboard render failed")
     return FileResponse(
         path=output,
         media_type="video/mp4",
