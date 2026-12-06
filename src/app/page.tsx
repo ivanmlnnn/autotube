@@ -73,7 +73,7 @@ export default function Home() {
   const [sourceNotes, setSourceNotes] = useState("");
   const [sourceUrls, setSourceUrls] = useState("");
   const [duration, setDuration] = useState(45);
-  const [voice, setVoice] = useState("en-us");
+  const [voice, setVoice] = useState("id");
   const [story, setStory] = useState<Story | null>(null);
   const [drafts, setDrafts] = useState<Story[]>([]);
   const [loading, setLoading] = useState(false);
@@ -108,7 +108,7 @@ export default function Home() {
       const response = await fetch("/api/studio/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, sourceNotes, sourceUrls, duration }),
+        body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, sourceNotes, sourceUrls, duration, language: voice === "id" ? "id" : "en" }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Story engine gagal.");
