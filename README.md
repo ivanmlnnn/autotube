@@ -54,11 +54,23 @@ These tests cover request validation and render filename/clip-count constraints.
 
 ## Native stickman storyboard renderer
 
-The Python worker now includes an authenticated `POST /v1/render/storyboard` endpoint. It creates original procedural stickman scene cards with Pillow and encodes them into a vertical MP4 with FFmpeg. This is a deterministic storyboard/slideshow renderer, not neural image generation or character animation. It currently has no voice-over, music, or sound track. The endpoint returns a worker-local output path; production download delivery and a hosted worker are still required before the dashboard can use it end-to-end.
+The Python worker includes an authenticated asynchronous `POST /v1/render/storyboard` job endpoint, `GET /v1/jobs/{job_id}` status polling, and authenticated MP4 download. It creates original procedural stickman scene cards with Pillow, optionally synthesizes English narration with local eSpeak NG, and encodes a vertical MP4 with FFmpeg. This is a deterministic storyboard/slideshow renderer, not neural image generation or character animation. No background music is bundled. Jobs and status files persist under `WORK_DIR`; production must mount durable storage there.
 
-The worker image installs Pillow, FFmpeg, and DejaVu fonts. Contract tests cover request validation and the generated 720×1280 scene frames. Run them from `workers/python-engine`:
+The worker image installs Pillow, FFmpeg, DejaVu fonts, and eSpeak NG. Contract and integration tests cover request validation, the generated 720×1280 scene frames, authenticated asynchronous rendering, local voice-over, status polling, and MP4 download. Run them from `workers/python-engine`:
 
 ```bash
 pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
+
+### Self-hosted worker deployment
+
+A Docker Compose deployment is provided in `workers/python-engine/compose.yaml`. On a Linux host with Docker Compose:
+
+1. Copy `.env.example` to `.env` and set a unique `ENGINE_API_TOKEN` (at least 32 random bytes).
+2. Run `docker compose up -d --build`.
+3. Put the worker behind HTTPS and restrict inbound access; the compose file binds port 8080 to loopback only.
+4. Configure Vercel environment variables `ENGINE_API_URL` (the worker's private HTTPS base URL) and `ENGINE_API_TOKEN` (the same secret).
+5. Set `WORK_DIR` to durable mounted storage. Do not use ephemeral container storage for production jobs.
+
+The dashboard render action uses an asynchronous worker job and polls status before enabling MP4 download. The worker still requires a separately provisioned host; the repository does not create cloud infrastructure automatically. No YouTube OAuth credentials or publishing permission are configured by this repository.
