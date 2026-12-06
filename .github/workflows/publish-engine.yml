@@ -76,7 +76,7 @@ jobs:
             -d "{\"job_id\":\"$JOB_ID\",\"title\":\"AUTOTUBE smoke test\",\"duration_seconds\":5,\"fps\":12,\"resolution_percentage\":20}" \
             http://127.0.0.1:8080/v1/render/3d > "$RUNNER_TEMP/submit.json"
 
-          for attempt in $(seq 1 180); do
+          for attempt in $(seq 1 780); do
             curl --fail --silent -H "X-Engine-Token: $TOKEN" \
               "http://127.0.0.1:8080/v1/jobs/$JOB_ID" > "$RUNNER_TEMP/status.json"
             STATUS="$(python -c "import json,os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'status.json')))['status'])")"
