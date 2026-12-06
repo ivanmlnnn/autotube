@@ -1,6 +1,8 @@
 name: Cloudflare Workers
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -9,10 +11,36 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-production
+  group: cloudflare-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build for Cloudflare
+        run: npx opennextjs-cloudflare build
+        env:
+          ENGINE_API_URL: https://autotube-render-engine-production.up.railway.app
+          ENGINE_API_TOKEN: ci-placeholder-not-a-secret
+          NEXT_TELEMETRY_DISABLED: "1"
+
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
