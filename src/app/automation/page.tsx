@@ -23,7 +23,7 @@ export default function AutomationPage() {
   const [topic, setTopic] = useState("");
   const [category, setCategory] = useState("indonesia_legend");
   const [mode, setMode] = useState("legend");
-  const [duration, setDuration] = useState(45);
+  const [duration, setDurasi] = useState(45);
   const [states, setStates] = useState<Record<string, NodeState>>({});
   const [logs, setLogs] = useState<Log[]>([]);
   const [running, setRunning] = useState(false);
@@ -109,35 +109,35 @@ export default function AutomationPage() {
 
   return <main className="automation-shell">
     <header className="automation-header">
-      <div><div className="auto-kicker">IVTECH / AUTOTUBE AUTOMATION</div><h1>Workflow <span>Studio</span></h1><p>Visual orchestration inspired by node-based automation tools. Existing Native Studio tetap tersedia.</p></div>
-      <div className="auto-actions"><Link href="/">← Native Studio</Link><span className="auto-live">● ENGINE CONTROL</span></div>
+      <div><div className="auto-kicker">IVTECH · PRODUKSI OTOMATIS</div><h1>Alur <span>Produksi</span></h1><p>Pantau setiap tahap pembuatan video dari riset sampai pemeriksaan akhir.</p></div>
+      <div className="auto-actions"><Link href="/">← Studio Utama</Link><span className="auto-live">● SISTEM AKTIF</span></div>
     </header>
     <section className="auto-config">
-      <div><label htmlFor="auto-topic">Topic / story seed</label><textarea id="auto-topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Contoh: Misteri candi tertua di Bekasi..." rows={2} /></div>
-      <div><label htmlFor="auto-category">Topic universe</label><select id="auto-category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="indonesia_legend">Legenda Nusantara</option><option value="indonesia_history">Sejarah Indonesia</option><option value="world_mythology">Mitologi dunia</option><option value="world_history">Sejarah dunia</option><option value="ancient_facts">Arkeologi & fakta kuno</option><option value="nature_disaster">Alam & bencana</option><option value="science_facts">Sains & fun fact</option><option value="open_topic">Topik bebas</option></select></div>
-      <div><label htmlFor="auto-mode">Editorial mode</label><select id="auto-mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="legend">Legenda / folklor</option><option value="fact">Fakta / dokumenter</option><option value="myth">Mitologi</option><option value="inspired">Fiksi sejarah</option><option value="tragedy">Tragedi / bencana</option></select></div>
-      <div><label htmlFor="auto-duration">Duration</label><select id="auto-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}><option value={35}>35 sec</option><option value={45}>45 sec</option><option value={55}>55 sec</option></select></div>
-      <button onClick={runWorkflow} disabled={running}>{running ? "Workflow running…" : "▶ Run workflow"}</button>
+      <div><label htmlFor="auto-topic">Topik cerita</label><textarea id="auto-topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Contoh: Kisah asal-usul sebuah legenda..." rows={2} /></div>
+      <div><label htmlFor="auto-category">Kategori</label><select id="auto-category" value={category} onChange={(e) => setCategory(e.target.value)}><option value="indonesia_legend">Legenda Nusantara</option><option value="indonesia_history">Sejarah Indonesia</option><option value="world_mythology">Mitologi dunia</option><option value="world_history">Sejarah dunia</option><option value="ancient_facts">Arkeologi & fakta kuno</option><option value="nature_disaster">Alam & bencana</option><option value="science_facts">Sains & fun fact</option><option value="open_topic">Topik bebas</option></select></div>
+      <div><label htmlFor="auto-mode">Jenis konten</label><select id="auto-mode" value={mode} onChange={(e) => setMode(e.target.value)}><option value="legend">Legenda / folklor</option><option value="fact">Fakta / dokumenter</option><option value="myth">Mitologi</option><option value="inspired">Fiksi sejarah</option><option value="tragedy">Tragedi / bencana</option></select></div>
+      <div><label htmlFor="auto-duration">Durasi</label><select id="auto-duration" value={duration} onChange={(e) => setDurasi(Number(e.target.value))}><option value={35}>35 sec</option><option value={45}>45 sec</option><option value={55}>55 sec</option></select></div>
+      <button onClick={runWorkflow} disabled={running}>{running ? "Sedang berjalan…" : "▶ Mulai produksi"}</button>
     </section>
     <section className="auto-board-wrap">
-      <div className="auto-board-head"><div><small>CANVAS / MAIN WORKFLOW</small><h2>Shorts production pipeline</h2></div><span>{completed}/8 nodes complete</span></div>
+      <div className="auto-board-head"><div><small>ALUR PRODUKSI</small><h2>Tahapan pembuatan video</h2></div><span>{completed}/8 tahap selesai</span></div>
       <div className="auto-canvas">
         <div className="auto-grid-bg" />
         <svg className="auto-connectors" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="auto-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#55c99a"/></marker></defs><path d="M150 100 C195 100 195 100 240 100" /><path d="M390 100 C435 100 435 100 480 100"/><path d="M630 100 C675 100 675 100 720 100"/><path d="M870 100 C910 100 910 100 935 100"/><path d="M935 100 C970 100 970 230 870 310"/><path d="M720 310 C675 310 675 310 630 310"/><path d="M480 310 C435 310 435 310 390 310"/></svg>
         <div className="auto-node-grid">
           {initialNodes.map(([id, number, name, detail]) => <article key={id} className={"auto-node " + (states[id] || "idle") + " node-" + id}>
             <div className="auto-node-top"><span>{number} / NODE</span><b>{states[id] === "done" ? "✓" : states[id] === "running" ? "◌" : states[id] === "failed" ? "!" : states[id] === "warning" ? "Ⅱ" : "○"}</b></div>
-            <h3>{name}</h3><p>{detail}</p><small>{states[id] === "done" ? "COMPLETED" : states[id] === "running" ? "EXECUTING" : states[id] === "failed" ? "FAILED" : states[id] === "warning" ? "WAITING / MANUAL" : "IDLE"}</small>
+            <h3>{name}</h3><p>{detail}</p><small>{states[id] === "done" ? "SELESAI" : states[id] === "running" ? "BERJALAN" : states[id] === "failed" ? "GAGAL" : states[id] === "warning" ? "MENUNGGU TINDAKAN" : "BELUM DIMULAI"}</small>
           </article>)}
         </div>
       </div>
-      <div className="auto-legend"><span>● Completed</span><span>◌ Running</span><span>Ⅱ Manual / pending integration</span><span>○ Idle</span></div>
+      <div className="auto-legend"><span>● Selesai</span><span>◌ Berjalan</span><span>Ⅱ Menunggu pemeriksaan</span><span>○ Belum dimulai</span></div>
     </section>
     <section className="auto-bottom-grid">
-      <article className="auto-panel"><div className="auto-panel-head"><div><small>EXECUTION / LIVE LOG</small><h2>Run history</h2></div><span>{logs.length} events</span></div><div className="auto-log">{logs.length ? logs.map((l,i)=><div key={i}><time>{l.time}</time><span>{l.text}</span></div>) : <p>Belum ada eksekusi. Isi topik lalu tekan Run workflow.</p>}</div></article>
-      <article className="auto-panel"><div className="auto-panel-head"><div><small>OUTPUT / QUALITY CONTROL</small><h2>Preview & approval</h2></div></div>
+      <article className="auto-panel"><div className="auto-panel-head"><div><small>CATATAN PROSES</small><h2>Riwayat proses</h2></div><span>{logs.length} events</span></div><div className="auto-log">{logs.length ? logs.map((l,i)=><div key={i}><time>{l.time}</time><span>{l.text}</span></div>) : <p>Belum ada eksekusi. Isi topik lalu tekan Mulai produksi.</p>}</div></article>
+      <article className="auto-panel"><div className="auto-panel-head"><div><small>HASIL / PEMERIKSAAN</small><h2>Pratinjau video</h2></div></div>
         {story && <div className="auto-story"><b>{story.title}</b><p>{story.logline}</p><small>{story.scenes?.length || 0} scenes · {story.duration}s · Bahasa Indonesia</small></div>}
-        {videoUrl ? <><video className="auto-video" controls playsInline src={videoUrl} /><a className="auto-download" href={videoUrl} download>↓ Download MP4</a><button className="auto-approve" onClick={approveQc} disabled={approved}>{approved ? "✓ QC approved" : "Approve QC manually"}</button></> : <div className="auto-empty">Video preview akan muncul di sini setelah render Blender selesai.</div>}
+        {videoUrl ? <><video className="auto-video" controls playsInline src={videoUrl} /><a className="auto-download" href={videoUrl} download>↓ Unduh video</a><button className="auto-approve" onClick={approveQc} disabled={approved}>{approved ? "✓ QC approved" : "Setujui pemeriksaan manually"}</button></> : <div className="auto-empty">Video preview akan muncul di sini setelah render Blender selesai.</div>}
         <p className="auto-disclaimer">YouTube node sengaja belum menjalankan upload. Perlu OAuth YouTube dengan izin eksplisit; tidak ada publikasi otomatis tanpa persetujuan.</p>
       </article>
     </section>
