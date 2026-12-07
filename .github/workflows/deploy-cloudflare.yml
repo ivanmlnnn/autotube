@@ -76,7 +76,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$ENGINE_API_TOKEN"
-          printf '%s' "$ENGINE_API_TOKEN" | npx wrangler secret put ENGINE_API_TOKEN --name ivtech-autotube-manager
+          printf '%s' "$ENGINE_API_TOKEN" | npx wrangler secret put ENGINE_API_TOKEN --name autotube
 
       - name: Deploy Worker
         env:
