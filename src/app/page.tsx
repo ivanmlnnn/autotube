@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Scene = {
   number: number;
@@ -80,6 +81,10 @@ export default function Home() {
   const [rendering, setRendering] = useState(false);
   const [researching, setResearching] = useState(false);
   const [renderedVideoUrl, setRenderedVideoUrl] = useState<string | null>(null);
+  const [renderDownloadUrl, setRenderDownloadUrl] = useState<string | null>(null);
+  const [renderJobId, setRenderJobId] = useState<string | null>(null);
+  const [renderStatus, setRenderStatus] = useState("Belum ada proses render.");
+  const [renderProgress, setRenderProgress] = useState(0);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<"story" | "storyboard" | "qc">("story");
 
@@ -172,7 +177,11 @@ export default function Home() {
     if (!story) return;
     setRendering(true);
     setRenderedVideoUrl(null);
-    setNotice("Mengirim storyboard ke native render worker...");
+    setRenderDownloadUrl(null);
+    setRenderJobId(null);
+    setRenderProgress(0);
+    setRenderStatus("Mengirim storyboard ke server render...");
+    setNotice("Langkah 1/3 — mengirim storyboard ke server render. Halaman ini akan menunggu status job.");
     try {
       const response = await fetch("/api/studio/render", {
         method: "POST",
@@ -184,20 +193,33 @@ export default function Home() {
           scenes: story.scenes.map((scene) => ({
             caption: scene.caption || scene.action,
             narration: scene.narration,
+            action: scene.action,
+            visualPrompt: scene.visualPrompt,
+            sound: scene.sound,
+            start: scene.start,
+            duration: scene.duration,
           })),
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
-      setNotice("Render masuk antrean. Mesin produksi native sedang membuat video...");
+      if (!data.jobId || typeof data.jobId !== "string") throw new Error("Server tidak mengembalikan Job ID. Video belum bisa dipantau.");
+      setRenderJobId(data.jobId);
+      setRenderStatus("Antrean diterima — Blender sedang menyiapkan scene.");
+      setNotice("Langkah 2/3 — job diterima. Proses Blender dan FFmpeg sedang berjalan di server; jangan tutup halaman sampai selesai.");
       let completed = false;
-      for (let attempt = 0; attempt < 150; attempt += 1) {
+      for (let attempt = 0; attempt < 900; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const statusResponse = await fetch(`/api/studio/render/${data.jobId}/status`, { cache: "no-store" });
         const statusData = await statusResponse.json();
         if (!statusResponse.ok) throw new Error(statusData.error || "Tidak bisa memeriksa status render.");
-        if (statusData.status === "completed") {
+        const current = String(statusData.status || "processing").toLowerCase();
+        const progress = Number(statusData.progress);
+        if (Number.isFinite(progress)) setRenderProgress(Math.max(0, Math.min(100, progress)));
+        setRenderStatus(current === "queued" ? "Menunggu giliran render..." : current === "processing" || current === "running" ? "Blender sedang membuat animasi dan FFmpeg menyusun MP4..." : "Status server: " + current);
+        if (current === "completed") {
           completed = true;
+          setRenderProgress(100);
           break;
         }
         if (statusData.status === "failed") {
@@ -205,10 +227,15 @@ export default function Home() {
         }
       }
       if (!completed) throw new Error("Render masih berjalan. Coba periksa kembali beberapa saat lagi.");
-      setRenderedVideoUrl(data.downloadUrl as string);
-      setNotice("MP4 berhasil dirender. Unduh dan periksa sebelum publikasi.");
+      const downloadUrl = typeof data.downloadUrl === "string" ? data.downloadUrl : `/api/studio/render/${data.jobId}`;
+      setRenderDownloadUrl(downloadUrl);
+      setRenderedVideoUrl(downloadUrl + "?inline=1");
+      setRenderStatus("Selesai — MP4 siap dipreview dan diunduh.");
+      setNotice("Langkah 3/3 — MP4 berhasil dibuat. Tonton preview, cek suara dan visual, lalu unduh. Video belum diunggah ke YouTube.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Gagal merender MP4.");
+      const message = error instanceof Error ? error.message : "Gagal merender MP4.";
+      setRenderStatus("Render gagal / belum terhubung.");
+      setNotice("Render belum selesai: " + message + " Periksa konfigurasi worker dan coba lagi setelah koneksi diperbaiki.");
     } finally {
       setRendering(false);
     }
@@ -247,7 +274,7 @@ export default function Home() {
           <h1 className="hero-title">AUTOTUBE <span>NATIVE STUDIO</span></h1>
           <p className="muted">Satu pusat kendali untuk merancang dan mengelola produksi Stickman Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small></div>
+        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#a9e8c2",textDecoration:"underline"}}>Open Automation Workflow →</Link></div>
       </header>
 
       <section className="stats-grid">
@@ -276,7 +303,7 @@ export default function Home() {
           <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
           <textarea id="sourceUrls" value={sourceUrls} onChange={(event) => setSourceUrls(event.target.value)} placeholder="https://museum-or-university.example/source" rows={2} />
           <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Generate story & storyboard"}</button>
-          <p className="muted helper">Engine mode: native rule-based story structure. It does not call external AI generation APIs. Factual claims still require source research and review.</p>
+          <p className="muted helper">Story planning uses a native rule-based engine. Procedural Blender rendering is self-hosted; no external video-generation API is called. Factual claims still require source research and review.</p>
           {notice && <p className="notice" role="status">{notice}</p>}
         </article>
 
@@ -286,13 +313,13 @@ export default function Home() {
             {[
               ["01", "Story engine", "Generate hook, narration and story beats."],
               ["02", "Storyboard", "Build six timed scenes with visual direction."],
-              ["03", "Asset generation", "Next milestone: local/open-weight image and motion models."],
-              ["04", "Voice & sound", "Local eSpeak NG voice options include Indonesian and English; script localization and licensed music are still pending."],
-              ["05", "Render worker", "Async Python + FFmpeg MP4 pipeline with status polling and download proxy."],
+              ["03", "3D scene assembly", "Procedural 3D characters and props; rich story-specific environments and open-weight motion models remain next milestones."],
+              ["04", "Voice & sound", "Local eSpeak NG narration is muxed into 3D renders; this is a robotic fallback, not natural neural Indonesian speech. Licensed music and designed SFX remain pending."],
+              ["05", "3D render worker", "Blender 3D scene, timed character acting, camera reframing, scene captions and MP4 export."],
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
           </div>
-          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted worker must still be deployed and connected with private environment variables. Neural image/video generation is not installed.</p></div>
+          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The current 3D renderer is procedural, not a neural video model; rich environments, natural neural TTS, sound design and YouTube publishing remain unfinished.</p></div>
         </article>
       </section>
 
@@ -306,9 +333,15 @@ export default function Home() {
           <button className="secondary" onClick={exportStory}>Export JSON</button>
           <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
           <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
-          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Rendering MP4..." : "Render storyboard MP4"}</button>
+          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Render sedang berjalan..." : "Buat video MP4 (3D)"}</button>
         </div>
-        {renderedVideoUrl && <div className="story-highlight"><strong>MP4 render ready</strong><p><a href={renderedVideoUrl}>Download rendered video</a></p></div>}
+        <div className="render-console" aria-live="polite">
+          <div className="render-console-head"><div><small>05 / RENDER STATUS</small><strong>{renderStatus}</strong></div><span>{rendering ? `${renderProgress}%` : renderedVideoUrl ? "100%" : "—"}</span></div>
+          <div className="render-progress"><span style={{ width: `${renderProgress}%` }} /></div>
+          <p>{renderJobId ? `Job ID: ${renderJobId}` : "Belum ada Job ID. Klik “Buat video MP4” untuk mengirim storyboard ke server."}</p>
+          <p className="render-help">Alurnya: 1) kirim storyboard · 2) server Blender merender dan FFmpeg membuat MP4 · 3) preview muncul di bawah. Proses ini bisa memakan waktu; tombol tidak mengunggah video ke YouTube.</p>
+          {renderedVideoUrl && <><video className="render-preview" src={renderedVideoUrl} controls playsInline preload="metadata" /><a className="render-download" href={renderDownloadUrl ?? undefined} download>Unduh MP4</a></>}
+        </div>
         <div className="tabs">
           <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Story</button>
           <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Storyboard</button>

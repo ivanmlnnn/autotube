@@ -7,7 +7,7 @@ const WORKER_URL = process.env.ENGINE_API_URL?.replace(/\/$/, "");
 const WORKER_TOKEN = process.env.ENGINE_API_TOKEN;
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ jobId: string }> },
 ) {
   if (!WORKER_URL || !WORKER_TOKEN) {
@@ -36,7 +36,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "video/mp4",
-        "Content-Disposition": `attachment; filename="ivtech-${jobId}.mp4"`,
+        "Content-Disposition": `${request.nextUrl.searchParams.get("inline") === "1" ? "inline" : "attachment"}; filename="ivtech-${jobId}.mp4"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
