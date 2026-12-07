@@ -55,21 +55,21 @@ export default function AutomationPage() {
         sourceNotes = sources.map((s: SourceLead, i: number) => "[LEAD ONLY " + (i + 1) + "] " + s.title + "\n" + s.excerpt + "\n" + s.url).join("\n\n");
         addLog("Research menemukan " + sources.length + " lead; belum dianggap fakta terverifikasi.");
       });
-      let planned: StoryPlan | null = null;
+      const planResult: { value: StoryPlan | null } = { value: null };
       await run("script", "Story & script", async () => {
         const res = await fetch("/api/studio/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: topic.trim(), pillar: "hidden_truth", category, mode, sourceNotes, sourceUrls: "", duration, language: "id" }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Story engine gagal");
-        planned = data.story; setStory(data.story);
+        planResult.value = data.story; setStory(data.story);
       });
       await run("storyboard", "Storyboard", async () => {
-        if (!planned?.scenes?.length) throw new Error("Scene tidak dihasilkan");
-        addLog(planned.scenes.length + " scene storyboard tersusun.");
+        if (!planResult.value?.scenes?.length) throw new Error("Scene tidak dihasilkan");
+        addLog(planResult.value.scenes.length + " scene storyboard tersusun.");
       });
       await run("voice", "Indonesian voice", async () => {
         addLog("Render memakai eSpeak NG lokal saat ini; suara masih robotik, bukan neural TTS natural.");
       });
-      const renderPlan = planned;
+      const renderPlan = planResult.value;
       if (!renderPlan) throw new Error("Story plan tidak tersedia untuk dirender.");
       let jobId = "";
       await run("render", "Blender 3D render", async () => {
