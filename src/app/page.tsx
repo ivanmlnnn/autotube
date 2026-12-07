@@ -81,6 +81,10 @@ export default function Home() {
   const [rendering, setRendering] = useState(false);
   const [researching, setResearching] = useState(false);
   const [renderedVideoUrl, setRenderedVideoUrl] = useState<string | null>(null);
+  const [renderDownloadUrl, setRenderDownloadUrl] = useState<string | null>(null);
+  const [renderJobId, setRenderJobId] = useState<string | null>(null);
+  const [renderStatus, setRenderStatus] = useState("Belum ada proses render.");
+  const [renderProgress, setRenderProgress] = useState(0);
   const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<"story" | "storyboard" | "qc">("story");
 
@@ -173,7 +177,11 @@ export default function Home() {
     if (!story) return;
     setRendering(true);
     setRenderedVideoUrl(null);
-    setNotice("Mengirim storyboard ke native render worker...");
+    setRenderDownloadUrl(null);
+    setRenderJobId(null);
+    setRenderProgress(0);
+    setRenderStatus("Mengirim storyboard ke server render...");
+    setNotice("Langkah 1/3 — mengirim storyboard ke server render. Halaman ini akan menunggu status job.");
     try {
       const response = await fetch("/api/studio/render", {
         method: "POST",
@@ -195,15 +203,23 @@ export default function Home() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Render worker gagal.");
-      setNotice("Render masuk antrean. Mesin produksi native sedang membuat video...");
+      if (!data.jobId || typeof data.jobId !== "string") throw new Error("Server tidak mengembalikan Job ID. Video belum bisa dipantau.");
+      setRenderJobId(data.jobId);
+      setRenderStatus("Antrean diterima — Blender sedang menyiapkan scene.");
+      setNotice("Langkah 2/3 — job diterima. Proses Blender dan FFmpeg sedang berjalan di server; jangan tutup halaman sampai selesai.");
       let completed = false;
       for (let attempt = 0; attempt < 900; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const statusResponse = await fetch(`/api/studio/render/${data.jobId}/status`, { cache: "no-store" });
         const statusData = await statusResponse.json();
         if (!statusResponse.ok) throw new Error(statusData.error || "Tidak bisa memeriksa status render.");
-        if (statusData.status === "completed") {
+        const current = String(statusData.status || "processing").toLowerCase();
+        const progress = Number(statusData.progress);
+        if (Number.isFinite(progress)) setRenderProgress(Math.max(0, Math.min(100, progress)));
+        setRenderStatus(current === "queued" ? "Menunggu giliran render..." : current === "processing" || current === "running" ? "Blender sedang membuat animasi dan FFmpeg menyusun MP4..." : "Status server: " + current);
+        if (current === "completed") {
           completed = true;
+          setRenderProgress(100);
           break;
         }
         if (statusData.status === "failed") {
@@ -211,10 +227,15 @@ export default function Home() {
         }
       }
       if (!completed) throw new Error("Render masih berjalan. Coba periksa kembali beberapa saat lagi.");
-      setRenderedVideoUrl(data.downloadUrl as string);
-      setNotice("MP4 berhasil dirender. Unduh dan periksa sebelum publikasi.");
+      const downloadUrl = typeof data.downloadUrl === "string" ? data.downloadUrl : `/api/studio/render/${data.jobId}`;
+      setRenderDownloadUrl(downloadUrl);
+      setRenderedVideoUrl(downloadUrl + "?inline=1");
+      setRenderStatus("Selesai — MP4 siap dipreview dan diunduh.");
+      setNotice("Langkah 3/3 — MP4 berhasil dibuat. Tonton preview, cek suara dan visual, lalu unduh. Video belum diunggah ke YouTube.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Gagal merender MP4.");
+      const message = error instanceof Error ? error.message : "Gagal merender MP4.";
+      setRenderStatus("Render gagal / belum terhubung.");
+      setNotice("Render belum selesai: " + message + " Periksa konfigurasi worker dan coba lagi setelah koneksi diperbaiki.");
     } finally {
       setRendering(false);
     }
@@ -312,9 +333,15 @@ export default function Home() {
           <button className="secondary" onClick={exportStory}>Export JSON</button>
           <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
           <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
-          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Rendering MP4..." : "Render 3D MP4"}</button>
+          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Render sedang berjalan..." : "Buat video MP4 (3D)"}</button>
         </div>
-        {renderedVideoUrl && <div className="story-highlight"><strong>MP4 render ready</strong><p><a href={renderedVideoUrl}>Download rendered video</a></p></div>}
+        <div className="render-console" aria-live="polite">
+          <div className="render-console-head"><div><small>05 / RENDER STATUS</small><strong>{renderStatus}</strong></div><span>{rendering ? `${renderProgress}%` : renderedVideoUrl ? "100%" : "—"}</span></div>
+          <div className="render-progress"><span style={{ width: `${renderProgress}%` }} /></div>
+          <p>{renderJobId ? `Job ID: ${renderJobId}` : "Belum ada Job ID. Klik “Buat video MP4” untuk mengirim storyboard ke server."}</p>
+          <p className="render-help">Alurnya: 1) kirim storyboard · 2) server Blender merender dan FFmpeg membuat MP4 · 3) preview muncul di bawah. Proses ini bisa memakan waktu; tombol tidak mengunggah video ke YouTube.</p>
+          {renderedVideoUrl && <><video className="render-preview" src={renderedVideoUrl} controls playsInline preload="metadata" /><a className="render-download" href={renderDownloadUrl ?? undefined} download>Unduh MP4</a></>}
+        </div>
         <div className="tabs">
           <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Story</button>
           <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Storyboard</button>
