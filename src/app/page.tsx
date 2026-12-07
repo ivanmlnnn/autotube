@@ -274,7 +274,7 @@ export default function Home() {
           <h1 className="hero-title">AUTOTUBE <span>Studio Produksi</span></h1>
           <p className="muted">Tempat menyusun cerita, membuat animasi, dan meninjau video Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> STUDIO AKTIF <small>Perencanaan cerita · Render 3D melalui server</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#a9e8c2",textDecoration:"underline"}}>Buka alur produksi →</Link></div>
+        <div className="status-stack"><span className="status-dot" /> STUDIO AKTIF <small>Perencanaan cerita · Render 3D melalui server</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#9bb7dc",textDecoration:"underline"}}>Buka alur produksi →</Link></div>
       </header>
 
       <section className="stats-grid">
