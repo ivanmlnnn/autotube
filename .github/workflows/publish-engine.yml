@@ -169,8 +169,12 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/autotube-engine:latest
             ghcr.io/${{ github.repository_owner }}/autotube-engine:${{ github.sha }}
 
-      - name: Make container package public for Railway pulls
+      - name: Set container package public for Railway pulls
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GHCR_VISIBILITY_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          gh api --method PUT "/user/packages/container/autotube-engine/visibility" -f visibility=public
+          if gh api --method PATCH "/user/packages/container/autotube-engine/visibility" -f visibility=public; then
+            echo "GHCR package visibility is public."
+          else
+            echo "::warning::Image was published, but package visibility could not be changed. Set GHCR_VISIBILITY_TOKEN with package administration permission, or make the package public in GitHub Packages settings."
+          fi
