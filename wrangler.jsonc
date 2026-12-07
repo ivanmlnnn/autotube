@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "ivtech-autotube-manager",
+  "name": "autotube",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-06",
   "compatibility_flags": ["nodejs_compat"],
