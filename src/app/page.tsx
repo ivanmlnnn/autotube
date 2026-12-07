@@ -14,7 +14,7 @@ type Scene = {
   caption: string;
   sound: string;
 };
-type Story = {
+type Cerita = {
   id: string;
   engine: string;
   engineMode: string;
@@ -75,8 +75,8 @@ export default function Home() {
   const [sourceUrls, setSourceUrls] = useState("");
   const [duration, setDuration] = useState(45);
   const [voice, setVoice] = useState("id");
-  const [story, setStory] = useState<Story | null>(null);
-  const [drafts, setDrafts] = useState<Story[]>([]);
+  const [story, setCerita] = useState<Cerita | null>(null);
+  const [drafts, setDrafts] = useState<Cerita[]>([]);
   const [loading, setLoading] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [researching, setResearching] = useState(false);
@@ -91,7 +91,7 @@ export default function Home() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORE_KEY);
-      if (saved) setDrafts(JSON.parse(saved) as Story[]);
+      if (saved) setDrafts(JSON.parse(saved) as Cerita[]);
     } catch {
       setDrafts([]);
     }
@@ -116,10 +116,10 @@ export default function Home() {
         body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, sourceNotes, sourceUrls, duration, language: voice === "id" ? "id" : "en" }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Story engine gagal.");
-      setStory(data.story as Story);
+      if (!response.ok) throw new Error(data.error || "Cerita engine gagal.");
+      setCerita(data.story as Cerita);
       setTab("story");
-      setNotice("Story plan berhasil dibuat oleh IVTECH Native Story Engine.");
+      setNotice("Cerita plan berhasil dibuat oleh IVTECH Native Cerita Engine.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Gagal membuat story plan.");
     } finally {
@@ -127,7 +127,7 @@ export default function Home() {
     }
   }
 
-  function persist(next: Story[]) {
+  function persist(next: Cerita[]) {
     setDrafts(next);
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(next.slice(0, 30)));
@@ -250,7 +250,7 @@ export default function Home() {
     }
   }
 
-  function exportStory() {
+  function exportCerita() {
     if (!story) return;
     const blob = new Blob([JSON.stringify(story, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -259,10 +259,10 @@ export default function Home() {
     anchor.download = `ivtech-story-${story.id}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setNotice("Story JSON diekspor.");
+    setNotice("Cerita JSON diekspor.");
   }
 
-  const fullStoryboard = story?.scenes.map((scene) =>
+  const fullCeritaboard = story?.scenes.map((scene) =>
     `SCENE ${scene.number} — ${scene.beat} (${scene.start}s–${scene.start + scene.duration}s)\nNARRATION: ${scene.narration}\nACTION: ${scene.action}\nVISUAL: ${scene.visualPrompt}\nCAPTION: ${scene.caption}\nSOUND: ${scene.sound}`
   ).join("\n\n");
 
@@ -270,94 +270,94 @@ export default function Home() {
     <main className="shell">
       <header className="topbar">
         <div>
-          <div className="pill">IVTECH / CREATOR OPERATIONS</div>
-          <h1 className="hero-title">AUTOTUBE <span>NATIVE STUDIO</span></h1>
-          <p className="muted">Satu pusat kendali untuk merancang dan mengelola produksi Stickman Shorts.</p>
+          <div className="pill">IVTECH · RUANG KREATOR</div>
+          <h1 className="hero-title">AUTOTUBE <span>Studio Produksi</span></h1>
+          <p className="muted">Tempat menyusun cerita, membuat animasi, dan meninjau video Shorts.</p>
         </div>
-        <div className="status-stack"><span className="status-dot" /> STORY STUDIO ONLINE <small>Story planning + source leads · Render worker hosted separately</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#a9e8c2",textDecoration:"underline"}}>Open Automation Workflow →</Link></div>
+        <div className="status-stack"><span className="status-dot" /> STUDIO AKTIF <small>Perencanaan cerita · Render 3D melalui server</small><Link href="/automation" style={{display:"inline-block",marginTop:10,color:"#a9e8c2",textDecoration:"underline"}}>Buka alur produksi →</Link></div>
       </header>
 
       <section className="stats-grid">
-        <article className="panel"><small className="muted">CONTENT FORMAT</small><h2>9:16</h2><p className="muted">YouTube Shorts vertical</p></article>
-        <article className="panel"><small className="muted">TARGET LENGTH</small><h2>35–55s</h2><p className="muted">Story-first pacing</p></article>
-        <article className="panel"><small className="muted">STORY ENGINE</small><h2>v0.2</h2><p className="muted">Native deterministic engine</p></article>
-        <article className="panel"><small className="muted">SAVED DRAFTS</small><h2>{drafts.length}</h2><p className="muted">Stored on this device</p></article>
+        <article className="panel"><small className="muted">FORMAT VIDEO</small><h2>9:16</h2><p className="muted">Video vertikal</p></article>
+        <article className="panel"><small className="muted">DURASI VIDEO</small><h2>35–55s</h2><p className="muted">Alur cerita singkat</p></article>
+        <article className="panel"><small className="muted">MESIN CERITA</small><h2>v0.2</h2><p className="muted">Mesin cerita internal</p></article>
+        <article className="panel"><small className="muted">DRAF TERSIMPAN</small><h2>{drafts.length}</h2><p className="muted">Tersimpan di perangkat ini</p></article>
       </section>
 
       <section className="manager-grid">
         <article className="panel brief-panel">
-          <div className="section-head"><div><div className="eyebrow">01 / CREATIVE COMMAND</div><h2>Create a new story</h2></div><span className="pill">Native engine</span></div>
-          <label htmlFor="topic">Story idea / topic seed</label>
+          <div className="section-head"><div><div className="eyebrow">01 / RUANG KREATIF</div><h2>Buat cerita baru</h2></div><span className="pill">Mesin internal</span></div>
+          <label htmlFor="topic">Ide atau topik cerita</label>
           <textarea id="topic" value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Contoh: A stickman finds a wallet, but the owner is secretly testing the town..." rows={4} maxLength={400} />
           <div className="field-row">
-            <div><label htmlFor="category">Topic universe</label><select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
-            <div><label htmlFor="mode">Editorial mode</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value)}>{modes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+            <div><label htmlFor="category">Kategori cerita</label><select id="category" value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+            <div><label htmlFor="mode">Jenis konten</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value)}>{modes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
           </div>
           <div className="field-row">
-            <div><label htmlFor="pillar">Story pillar</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
-            <div><label htmlFor="duration">Target duration</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
+            <div><label htmlFor="pillar">Pola cerita</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
+            <div><label htmlFor="duration">Durasi video</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
-          <div className="field-row"><div><label htmlFor="voice">Narration voice</label><select id="voice" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="id">Bahasa Indonesia (local TTS)</option><option value="en-us">English (US)</option><option value="en-gb">English (UK)</option><option value="en-au">English (Australia)</option></select></div><div className="muted helper">Story script and local narration follow the selected language (Indonesian by default).</div></div>
-          <div className="section-head"><label htmlFor="sourceNotes">Research notes (optional, but recommended for facts)</label><button className="secondary" onClick={findSources} disabled={researching}>{researching ? "Searching sources..." : "Find source leads"}</button></div>
-          <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Paste verified dates, names, evidence, disputed claims and context..." rows={3} maxLength={5000} />
-          <label htmlFor="sourceUrls">Source URLs (HTTPS, one per line; up to 5)</label>
+          <div className="field-row"><div><label htmlFor="voice">Bahasa narasi</label><select id="voice" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="id">Bahasa Indonesia</option><option value="en-us">Bahasa Inggris (AS)</option><option value="en-gb">Bahasa Inggris (UK)</option><option value="en-au">Bahasa Inggris (Australia)</option></select></div><div className="muted helper">Naskah dan narasi mengikuti bahasa yang dipilih.</div></div>
+          <div className="section-head"><label htmlFor="sourceNotes">Catatan riset (disarankan untuk konten fakta)</label><button className="secondary" onClick={findSources} disabled={researching}>{researching ? "Mencari referensi..." : "Cari referensi"}</button></div>
+          <textarea id="sourceNotes" value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="Tambahkan tanggal, nama, bukti, klaim yang masih diperdebatkan, dan konteks..." rows={3} maxLength={5000} />
+          <label htmlFor="sourceUrls">Tautan sumber (satu tautan per baris, maksimal 5)</label>
           <textarea id="sourceUrls" value={sourceUrls} onChange={(event) => setSourceUrls(event.target.value)} placeholder="https://museum-or-university.example/source" rows={2} />
-          <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Generate story & storyboard"}</button>
-          <p className="muted helper">Story planning uses a native rule-based engine. Procedural Blender rendering is self-hosted; no external video-generation API is called. Factual claims still require source research and review.</p>
+          <button onClick={generate} disabled={loading}>{loading ? "Building story..." : "Buat cerita dan storyboard"}</button>
+          <p className="muted helper">Mesin cerita dan render Blender berjalan di server sendiri. Informasi sejarah atau fakta tetap perlu diperiksa sebelum dipublikasikan.</p>
           {notice && <p className="notice" role="status">{notice}</p>}
         </article>
 
         <article className="panel tool-panel">
-          <div className="eyebrow">02 / PRODUCTION PIPELINE</div><h2>From idea to finished Short</h2>
+          <div className="eyebrow">02 / TAHAP PRODUKSI</div><h2>Dari ide menjadi video</h2>
           <div className="pipeline-list">
             {[
-              ["01", "Story engine", "Generate hook, narration and story beats."],
-              ["02", "Storyboard", "Build six timed scenes with visual direction."],
+              ["01", "Cerita engine", "Generate hook, narration and story beats."],
+              ["02", "Ceritaboard", "Build six timed scenes with visual direction."],
               ["03", "3D scene assembly", "Procedural 3D characters and props; rich story-specific environments and open-weight motion models remain next milestones."],
               ["04", "Voice & sound", "Local eSpeak NG narration is muxed into 3D renders; this is a robotic fallback, not natural neural Indonesian speech. Licensed music and designed SFX remain pending."],
               ["05", "3D render worker", "Blender 3D scene, timed character acting, camera reframing, scene captions and MP4 export."],
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
           </div>
-          <div className="engine-note"><strong>Honest capability status</strong><p>Story planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The current 3D renderer is procedural, not a neural video model; rich environments, natural neural TTS, sound design and YouTube publishing remain unfinished.</p></div>
+          <div className="engine-note"><strong>Status fitur saat ini</strong><p>Cerita planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The current 3D renderer is procedural, not a neural video model; rich environments, natural neural TTS, sound design and YouTube publishing remain unfinished.</p></div>
         </article>
       </section>
 
       {story && <section className="panel output-panel">
         <div className="section-head">
-          <div><div className="eyebrow">03 / STORY OUTPUT</div><h2>{story.title}</h2><p className="muted">{story.logline}</p></div>
+          <div><div className="eyebrow">03 / HASIL CERITA</div><h2>{story.title}</h2><p className="muted">{story.logline}</p></div>
           <div className="score"><strong>{story.editorialScore}/10</strong><small>Draft heuristic</small></div>
         </div>
         <div className="action-row">
-          <button onClick={saveDraft}>Save draft</button>
-          <button className="secondary" onClick={exportStory}>Export JSON</button>
-          <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Copy narration</button>
-          <button className="secondary" onClick={() => copyText(fullStoryboard ?? "", "Storyboard")}>Copy storyboard</button>
-          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Render sedang berjalan..." : "Buat video MP4 (3D)"}</button>
+          <button onClick={saveDraft}>Simpan draf</button>
+          <button className="secondary" onClick={exportCerita}>Ekspor JSON</button>
+          <button className="secondary" onClick={() => copyText(story.narration, "Narration")}>Salin narasi</button>
+          <button className="secondary" onClick={() => copyText(fullCeritaboard ?? "", "Ceritaboard")}>Salin storyboard</button>
+          <button onClick={renderVideo} disabled={rendering}>{rendering ? "Render sedang berjalan..." : "Render video MP4"}</button>
         </div>
         <div className="render-console" aria-live="polite">
-          <div className="render-console-head"><div><small>05 / RENDER STATUS</small><strong>{renderStatus}</strong></div><span>{rendering ? `${renderProgress}%` : renderedVideoUrl ? "100%" : "—"}</span></div>
+          <div className="render-console-head"><div><small>STATUS RENDER</small><strong>{renderStatus}</strong></div><span>{rendering ? `${renderProgress}%` : renderedVideoUrl ? "100%" : "—"}</span></div>
           <div className="render-progress"><span style={{ width: `${renderProgress}%` }} /></div>
-          <p>{renderJobId ? `Job ID: ${renderJobId}` : "Belum ada Job ID. Klik “Buat video MP4” untuk mengirim storyboard ke server."}</p>
-          <p className="render-help">Alurnya: 1) kirim storyboard · 2) server Blender merender dan FFmpeg membuat MP4 · 3) preview muncul di bawah. Proses ini bisa memakan waktu; tombol tidak mengunggah video ke YouTube.</p>
-          {renderedVideoUrl && <><video className="render-preview" src={renderedVideoUrl} controls playsInline preload="metadata" /><a className="render-download" href={renderDownloadUrl ?? undefined} download>Unduh MP4</a></>}
+          <p>{renderJobId ? `Job ID: ${renderJobId}` : "Belum ada proses render. Tekan “Render video MP4” untuk memulai."}</p>
+          <p className="render-help">Proses: storyboard dikirim ke server, Blender membuat animasi, lalu MP4 disusun. Video tidak otomatis diunggah ke YouTube.</p>
+          {renderedVideoUrl && <><video className="render-preview" src={renderedVideoUrl} controls playsInline preload="metadata" /><a className="render-download" href={renderDownloadUrl ?? undefined} download>Unduh video</a></>}
         </div>
         <div className="tabs">
-          <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Story</button>
-          <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Storyboard</button>
-          <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Quality control</button>
+          <button className={tab === "story" ? "tab active" : "tab"} onClick={() => setTab("story")}>Cerita</button>
+          <button className={tab === "storyboard" ? "tab active" : "tab"} onClick={() => setTab("storyboard")}>Ceritaboard</button>
+          <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Pemeriksaan</button>
         </div>
         {tab === "story" && <div className="story-content">
-          <div className="story-highlight"><small>EDITORIAL CLASSIFICATION</small><p>{(story.category || "open_topic").replaceAll("_", " ")} · {story.mode || "inspired"} · {(story.verificationStatus || "NEEDS_RESEARCH").replaceAll("_", " ")}</p></div>
+          <div className="story-highlight"><small>KATEGORI KONTEN</small><p>{(story.category || "open_topic").replaceAll("_", " ")} · {story.mode || "inspired"} · {(story.verificationStatus || "NEEDS_RESEARCH").replaceAll("_", " ")}</p></div>
           {(story.editorialWarnings || []).map((warning, index) => <div className="engine-note" key={index}><strong>Editorial warning</strong><p>{warning}</p></div>)}
           <div className="story-highlight"><small>HOOK</small><p>{story.hook}</p></div>
-          <h3>Full narration</h3><p className="narration">{story.narration}</p>
+          <h3>Naskah narasi</h3><p className="narration">{story.narration}</p>
           <div className="field-row">
             <div className="story-highlight"><small>PLANTED CLUE 1</small><p>{story.plantedClues[0]}</p></div>
             <div className="story-highlight"><small>PLANTED CLUE 2</small><p>{story.plantedClues[1]}</p></div>
           </div>
-          <div className="story-highlight"><small>REVEAL</small><p>{story.reveal}</p></div>
-          <p className="muted helper">Pillar: {selectedPillar} · Duration target: {story.duration}s · {story.engineMode} engine</p>
+          <div className="story-highlight"><small>PENGUNGKAPAN</small><p>{story.reveal}</p></div>
+          <p className="muted helper">Pola cerita: {selectedPillar} · Duration target: {story.duration}s · {story.engineMode} engine</p>
         </div>}
         {tab === "storyboard" && <div className="scene-grid">
           {story.scenes.map((scene) => <article className="scene-card" key={scene.number}>
@@ -371,11 +371,11 @@ export default function Home() {
       </section>}
 
       <section className="panel pipeline">
-        <div className="section-head"><div><div className="eyebrow">04 / DRAFT LIBRARY</div><h2>Saved stories</h2></div><span className="pill">This device only</span></div>
-        {drafts.length === 0 ? <p className="muted">Belum ada draft tersimpan. Generate story lalu pilih Save draft.</p> :
+        <div className="section-head"><div><div className="eyebrow">04 / KOLEKSI DRAF</div><h2>Cerita tersimpan</h2></div><span className="pill">Hanya perangkat ini</span></div>
+        {drafts.length === 0 ? <p className="muted">Belum ada draft tersimpan. Generate story lalu pilih Simpan draf.</p> :
           <div className="draft-list">{drafts.map((draft) => <div className="draft-row" key={draft.id}>
-            <button className="draft-open" onClick={() => { setStory(draft); setTopic(draft.topic); setPillar(draft.pillar); setCategory(draft.category || "open_topic"); setMode(draft.mode || "fact"); setSourceNotes(draft.sourceNotes || ""); setSourceUrls((draft.sourceUrls || []).join("\n")); setDuration(draft.duration); setTab("story"); }}>{draft.title}<small>{draft.pillar.replaceAll("_", " ")} · {draft.duration}s · {new Date(draft.createdAt).toLocaleString()}</small></button>
-            <button className="danger-button" onClick={() => persist(drafts.filter((item) => item.id !== draft.id))}>Delete</button>
+            <button className="draft-open" onClick={() => { setCerita(draft); setTopic(draft.topic); setPillar(draft.pillar); setCategory(draft.category || "open_topic"); setMode(draft.mode || "fact"); setSourceNotes(draft.sourceNotes || ""); setSourceUrls((draft.sourceUrls || []).join("\n")); setDuration(draft.duration); setTab("story"); }}>{draft.title}<small>{draft.pillar.replaceAll("_", " ")} · {draft.duration}s · {new Date(draft.createdAt).toLocaleString()}</small></button>
+            <button className="danger-button" onClick={() => persist(drafts.filter((item) => item.id !== draft.id))}>Hapus</button>
           </div>)}</div>}
       </section>
 
