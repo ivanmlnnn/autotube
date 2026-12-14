@@ -36,11 +36,15 @@ def direct_visuals(topic: str, category: str = "", mode: str = "", pillar: str =
     text = " ".join((topic, category, mode, pillar, region, era)).lower()
     resolved_region = region.strip()
     regional_detail = ""
-    for key, (label, detail) in REGION_HINTS.items():
-        if key in text:
-            resolved_region = resolved_region or label
-            regional_detail = detail
-            break
+    if "papua" in text:
+        resolved_region = resolved_region or "Papua, Indonesia"
+        regional_detail = "Papuan highlands or coastal rainforest according to the named location; do not substitute Javanese architecture"
+    else:
+        for key, (label, detail) in REGION_HINTS.items():
+            if key in text:
+                resolved_region = resolved_region or label
+                regional_detail = detail
+                break
 
     if requested_mode in VISUAL_MODES:
         visual_mode = requested_mode
