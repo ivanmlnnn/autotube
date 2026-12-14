@@ -12,6 +12,14 @@ from typing import Any
 VISUAL_MODES = {"cinematic_3d", "stickman_3d", "documentary_motion_graphics", "hybrid"}
 
 REGION_HINTS = {
+    "bali": ("Bali, Indonesia", "tropical volcanic island, Balinese temple compounds, carved stone gates, rice terraces and coastal vegetation"),
+    "java": ("Java, Indonesia", "volcanic Java landscape, rice fields, dense settlements and region-appropriate Javanese architecture"),
+    "aceh": ("Aceh, Sumatra, Indonesia", "northern Sumatran coastal terrain, tropical vegetation and Acehnese vernacular architecture"),
+    "sumatra": ("Sumatra, Indonesia", "humid Sumatran rainforest, volcanic terrain and river/coastal settlements"),
+    "kalimantan": ("Kalimantan, Indonesia", "Borneo rainforest, wide rivers, peatland and stilt-house settlements"),
+    "sulawesi": ("Sulawesi, Indonesia", "distinctive Sulawesi highlands, coastal bays and region-appropriate vernacular architecture"),
+    "maluku": ("Maluku, Indonesia", "eastern Indonesian island chain, volcanic coastlines and maritime settlements"),
+    "ntt": ("East Nusa Tenggara, Indonesia", "dry savanna islands, rugged hills and local stone/wood architecture"),
     "indonesia": ("Indonesia", "tropical volcanic islands, region-specific vernacular architecture, local vegetation"),
     "papua": ("Papua, Indonesia", "Papuan highlands or coastal rainforest according to the named location; do not substitute Javanese architecture"),
     "bekasi": ("Bekasi, West Java, Indonesia", "West Java lowland urban and riverine environment"),
