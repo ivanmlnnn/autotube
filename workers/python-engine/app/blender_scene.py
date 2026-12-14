@@ -424,6 +424,8 @@ def main():
     visual_mode = visual_profile.get("visual_mode", "cinematic_3d")
     cinematic_actor = None
     cinematic_limbs = None
+    monster_actor = None
+    monster_limbs = None
     environment_root = None
     environment_objects = []
     if visual_mode != "stickman_3d":
@@ -437,6 +439,11 @@ def main():
         skin_mat = material("Story character skin", (.62, .43, .31), roughness=.82)
         cinematic_actor, cinematic_limbs = build_cinematic_actor("StoryCharacter", -.35, actor_mat, skin_mat)
         companion, companion_limbs = build_cinematic_actor("StoryCompanion", 1.05, cyan, skin_mat, .88)
+        profile_words = " ".join(str(value) for value in visual_profile.values()).lower()
+        if any(term in profile_words for term in ("monster", "creature", "giant", "raksasa")):
+            stone_mat = material("Ancient creature stone", (.28, .30, .29), roughness=.96)
+            monster_actor, monster_limbs = build_cinematic_actor("StoneGiant", 1.25, stone_mat, dark, 2.0)
+            monster_actor.location.y = 1.25
         for obj in [companion] + [item for item in bpy.data.objects if item.name.startswith("StoryCompanion_")]:
             obj.hide_render = True
     else:
@@ -477,6 +484,10 @@ def main():
             visual_context = " ".join(str(beat.get(key) or "") for key in ("action", "visual_prompt", "caption"))
             if cinematic_actor is not None and cinematic_limbs is not None:
                 animate_story_action(cinematic_actor, cinematic_limbs, action, start_frame, middle_frame, end_frame)
+                if monster_actor is not None and monster_limbs is not None:
+                    animate_story_action(monster_actor, monster_limbs, action, start_frame, middle_frame, end_frame)
+                    monster_actor.location.y = 1.25
+                    monster_actor.keyframe_insert(data_path="location", frame=middle_frame)
                 if environment_root is not None:
                     environment_root.location.x = -0.12 if index % 2 == 0 else 0.12
                     environment_root.keyframe_insert(data_path="location", frame=start_frame)
