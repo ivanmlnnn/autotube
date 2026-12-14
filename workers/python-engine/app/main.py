@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.visual_render import create_storyboard_frames
+from app.visual_director import direct_visuals, validate_scene_contract
 
 APP_VERSION = "0.1.2"
 API_TOKEN = os.getenv("ENGINE_API_TOKEN", "")
@@ -74,8 +75,12 @@ class BlenderStoryScene(BaseModel):
     caption: str = Field(default="", max_length=240)
     narration: str = Field(default="", max_length=700)
     action: str = Field(default="", max_length=500)
-    visual_prompt: str = Field(default="", max_length=700)
+    visual_prompt: str = Field(default="", max_length=1200)
     sound: str = Field(default="", max_length=240)
+    action_sequence: list[str] = Field(default_factory=list, max_length=8)
+    character_ids: list[str] = Field(default_factory=list, max_length=8)
+    prop_ids: list[str] = Field(default_factory=list, max_length=12)
+    camera: str = Field(default="", max_length=240)
     start: float | None = Field(default=None, ge=0, le=60)
     duration: float | None = Field(default=None, ge=0.5, le=60)
 
@@ -87,6 +92,11 @@ class BlenderRenderRequest(BaseModel):
     fps: int = Field(default=24, ge=12, le=30)
     resolution_percentage: int = Field(default=100, ge=20, le=100, multiple_of=5)
     voice: Literal["id", "en-us", "en-gb", "en-au"] = "id"
+    visual_mode: Literal["auto", "cinematic_3d", "stickman_3d", "documentary_motion_graphics", "hybrid"] = "auto"
+    category: str = Field(default="", max_length=100)
+    story_mode: str = Field(default="", max_length=40)
+    region: str = Field(default="", max_length=160)
+    era: str = Field(default="", max_length=120)
     scenes: list[BlenderStoryScene] = Field(default_factory=list, max_length=12)
 
 
@@ -329,8 +339,26 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
         if WORK_DIR.resolve() not in output.parents:
             raise RuntimeError("Invalid render output path")
         story_path = job_dir / "story.json"
+        scene_payload = [scene.model_dump() for scene in request.scenes]
+        visual_profile = direct_visuals(
+            topic=request.title,
+            category=request.category,
+            mode=request.story_mode,
+            region=request.region,
+            era=request.era,
+            requested_mode=request.visual_mode,
+        )
+        scene_qc = {
+            str(index + 1): validate_scene_contract(scene)
+            for index, scene in enumerate(scene_payload)
+        }
         story_path.write_text(
-            json.dumps({"title": request.title, "scenes": [scene.model_dump() for scene in request.scenes]}, ensure_ascii=False),
+            json.dumps({
+                "title": request.title,
+                "visual_profile": visual_profile,
+                "scene_qc": scene_qc,
+                "scenes": scene_payload,
+            }, ensure_ascii=False),
             encoding="utf-8",
         )
         command = [blender, "-b", "--python", str(script), "--", "--output", str(output), "--duration", str(request.duration_seconds), "--title", request.title, "--fps", str(request.fps), "--resolution-percentage", str(request.resolution_percentage), "--story-json", str(story_path)]
@@ -355,7 +383,7 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
                     raise RuntimeError("Narration mux failed: " + mux.stderr[-2000:])
                 muxed.replace(output)
                 audio_state = "local_espeak_ng_tts"
-        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, "render_type": "procedural_3d_stickman", "model_generated_visuals": False, "audio": audio_state, "width": 1080, "height": 1920, "fps": request.fps, "duration_seconds": request.duration_seconds, "bytes": output.stat().st_size, "artifact": "animation.mp4"})
+        _write_job_status(job_dir, {"status": "completed", "job_id": request.job_id, "render_type": "context_aware_procedural_3d", "visual_mode": visual_profile["visual_mode"], "visual_profile": visual_profile, "scene_qc": scene_qc, "model_generated_visuals": False, "audio": audio_state, "width": 1080, "height": 1920, "fps": request.fps, "duration_seconds": request.duration_seconds, "bytes": output.stat().st_size, "artifact": "animation.mp4"})
     except Exception as error:
         _write_job_status(job_dir, {"status": "failed", "job_id": request.job_id, "error": str(error)[:2500]})
 
