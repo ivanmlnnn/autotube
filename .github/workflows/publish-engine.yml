@@ -135,9 +135,9 @@ jobs:
         with:
           name: autotube-blender-smoke
           path: |
-            \${{ runner.temp }}/autotube-smoke.mp4
-            \${{ runner.temp }}/probe.json
-            \${{ runner.temp }}/audio-probe.json
+            ${{ runner.temp }}/autotube-smoke.mp4
+            ${{ runner.temp }}/probe.json
+            ${{ runner.temp }}/audio-probe.json
           if-no-files-found: ignore
           retention-days: 3
 
