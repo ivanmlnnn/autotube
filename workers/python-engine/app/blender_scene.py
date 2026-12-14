@@ -368,13 +368,16 @@ def build_context_environment(profile: dict, dark, cyan, stone):
 def animate_story_action(actor, limbs, action: str, start_frame: int, middle_frame: int, end_frame: int):
     """Translate narration verbs into visible body acting rather than idle gestures."""
     words = action.lower()
-    actor.location.x = -0.35
+    pushing = any(w in words for w in ("push", "pushing", "mendorong", "menggerakkan pulau", "moves the island", "move the island", "shove"))
+    actor.location.x = -0.85 if pushing else -0.35
     actor.keyframe_insert(data_path="location", frame=start_frame)
-    actor.location.x = 0.45 if any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "approach", "mendekat")) else 0.0
+    actor.location.x = 0.25 if pushing else 0.45 if any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "approach", "mendekat")) else 0.0
     actor.keyframe_insert(data_path="location", frame=middle_frame)
-    actor.location.x = 0.0
+    actor.location.x = 0.85 if pushing else 0.0
     actor.keyframe_insert(data_path="location", frame=end_frame)
-    if any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "climb", "naik")):
+    if pushing:
+        pose_l, pose_r = (-1.15, 0, -.45), (-1.15, 0, .45)
+    elif any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "climb", "naik")):
         pose_l, pose_r = (-1.05, 0, -.2), (1.05, 0, .2)
     elif any(w in words for w in ("carry", "angkat", "rescue", "menolong", "help", "bawa")):
         pose_l, pose_r = (-.7, 0, -.35), (-.7, 0, .35)
@@ -555,10 +558,14 @@ def main():
                     monster_actor.location.y = 1.25
                     monster_actor.keyframe_insert(data_path="location", frame=middle_frame)
                 if environment_root is not None:
-                    environment_root.location.x = -0.12 if index % 2 == 0 else 0.12
+                    island_move = any(term in action for term in ("moves the island", "move the island", "menggerakkan pulau", "pushes the island"))
+                    environment_root.location.x = -0.35 if island_move else (-0.12 if index % 2 == 0 else 0.12)
                     environment_root.keyframe_insert(data_path="location", frame=start_frame)
-                    environment_root.location.x = 0.12 if index % 2 == 0 else -0.12
+                    environment_root.location.x = 0.55 if island_move else (0.12 if index % 2 == 0 else -0.12)
                     environment_root.keyframe_insert(data_path="location", frame=end_frame)
+                    if island_move:
+                        environment_root.rotation_euler.z = .035
+                        environment_root.keyframe_insert(data_path="rotation_euler", frame=end_frame)
                     animate_environment_objects(environment_objects, action, start_frame, middle_frame, end_frame)
             props = _scene_prop_objects(visual_context, index, dark, cyan)
             _key_scene_visibility(props, start_frame, end_frame)
