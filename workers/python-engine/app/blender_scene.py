@@ -341,6 +341,15 @@ def build_context_environment(profile: dict, dark, cyan, stone):
             cube("Monument Terrace", (0, 2.7, .85 + level * .55), (width, 1.2, .42), stone)
         cone("Monument Crown", (0, 2.7, 2.45), .72, .9, warm_stone, 8)
         profile["environment_objects"].append("layered monumental stone architecture")
+    elif any(term in words for term in ("bali", "java", "jawa", "sumatra", "aceh", "kalimantan", "sulawesi", "maluku", "indonesia")):
+        # Broad Indonesian regional set dressing; named province presets take priority above.
+        for x in (-3.2, 3.2):
+            cylinder("Tropical Palm Trunk", (x, 3.1, 1.0), .13, 2.0, warm_stone, 10)
+            attach(uv_sphere("Tropical Palm Crown", (x, 3.1, 2.05), (.72, .55, .48), vegetation))
+        cube("Rice Field Terrace", (0, 4.1, -.02), (7.5, 3.0, .12), vegetation, 0)
+        cube("Vernacular Timber House", (0, 2.9, .92), (1.8, 1.25, 1.75), warm_stone)
+        cone("Timber House Roof", (0, 2.9, 2.12), 1.25, .9, dark, 4)
+        profile["environment_objects"].append("tropical Indonesian landscape, rice terrace, palms and vernacular house")
     else:
         # Neutral but story-specific stage, not the former portal/house preset.
         cube("Story Location Ground", (0, 2.8, -.14), (12, 8, .22), dark, 0)
