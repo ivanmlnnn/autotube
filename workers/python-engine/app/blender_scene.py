@@ -357,7 +357,8 @@ def build_context_environment(profile: dict, dark, cyan, stone):
             cube("Location Structure", (x, 3.2, .9), (1.3, .8, 1.8), warm_stone)
         profile["environment_objects"].append("location ground and contextual structures")
 
-    water_scene = any(term in words for term in ("island", "coast", "ocean", "sea", "pulau", "laut", "ship", "kapal", "tidal bay"))
+    water_context = (str(profile.get("topic", "")) + " " + str(profile.get("region", ""))).lower()
+    water_scene = any(term in water_context for term in ("island", "coast", "ocean", "sea", "pulau", "laut", "ship", "kapal", "tidal bay"))
     if not water_scene:
         cube("Context Terrain Ground", (0, 2.8, -.18), (14, 10, .2), dark, 0)
     profile["environment_objects"] = list(dict.fromkeys(profile["environment_objects"]))
