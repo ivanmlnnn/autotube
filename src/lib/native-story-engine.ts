@@ -52,6 +52,9 @@ export type NativeStory = {
   topic: string;
   category: NativeCategory;
   mode: StoryMode;
+  visualMode: NativeVisualMode;
+  region: string;
+  era: string;
   sourceNotes: string;
   sourceUrls: string[];
   verificationStatus: "NEEDS_RESEARCH" | "SOURCES_PROVIDED" | "MYTH_OR_LEGEND";
