@@ -22,8 +22,9 @@ export type StoryMode = "fact" | "myth" | "legend" | "inspired" | "tragedy";
 export type NativeVisualMode = "cinematic_3d" | "stickman_3d" | "documentary_motion_graphics" | "hybrid";
 
 function chooseVisualMode(category: NativeCategory, mode: StoryMode, pillar: NativePillar): NativeVisualMode {
+  if (mode === "tragedy" || mode === "myth" || mode === "legend") return "cinematic_3d";
   if (pillar === "social_experiment") return "stickman_3d";
-  if (mode === "tragedy" || mode === "myth" || mode === "legend" || mode === "inspired") return "cinematic_3d";
+  if (mode === "inspired") return "cinematic_3d";
   if (category === "nature_disaster" || category === "indonesia_history" || category === "world_history" || category === "indonesia_legend" || category === "world_mythology") return "cinematic_3d";
   if (mode === "fact" || category === "ancient_facts" || category === "science_facts") return "hybrid";
   return "cinematic_3d";
