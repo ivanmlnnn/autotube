@@ -473,7 +473,7 @@ def main():
             start_frame = max(1, min(total_frames, int(float(start_seconds) * args.fps) + 1))
             end_frame = max(start_frame + 1, min(total_frames, int((float(start_seconds) + float(duration_seconds)) * args.fps)))
             middle_frame = (start_frame + end_frame) // 2
-            action = str(beat.get("action") or beat.get("visual_prompt") or "").lower()
+            action = (str(beat.get("action") or beat.get("visual_prompt") or "") + " " + " ".join(str(item) for item in beat.get("action_sequence", []) if item)).lower()
             animate_expression("Hero", action, start_frame)
             animate_expression("Friend", action, start_frame)
             pose = 0.75 if any(word in action for word in ("point", "show", "reveal", "angkat")) else -0.65 if any(word in action for word in ("fear", "shock", "terkejut", "jatuh")) else 0.25
