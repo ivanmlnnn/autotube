@@ -19,6 +19,15 @@ export const NATIVE_CATEGORIES = [
 ] as const;
 export type NativeCategory = (typeof NATIVE_CATEGORIES)[number]["id"];
 export type StoryMode = "fact" | "myth" | "legend" | "inspired" | "tragedy";
+export type NativeVisualMode = "cinematic_3d" | "stickman_3d" | "documentary_motion_graphics" | "hybrid";
+
+function chooseVisualMode(category: NativeCategory, mode: StoryMode, pillar: NativePillar): NativeVisualMode {
+  if (pillar === "social_experiment") return "stickman_3d";
+  if (mode === "tragedy" || mode === "myth" || mode === "legend" || mode === "inspired") return "cinematic_3d";
+  if (category === "nature_disaster" || category === "indonesia_history" || category === "world_history" || category === "indonesia_legend" || category === "world_mythology") return "cinematic_3d";
+  if (mode === "fact" || category === "ancient_facts" || category === "science_facts") return "hybrid";
+  return "cinematic_3d";
+}
 
 export type NativeScene = {
   number: number;
@@ -30,6 +39,9 @@ export type NativeScene = {
   visualPrompt: string;
   caption: string;
   sound: string;
+  visualMode: NativeVisualMode;
+  actionSequence: string[];
+  environmentPrompt: string;
 };
 
 export type NativeStory = {
@@ -70,6 +82,9 @@ export function generateNativeStory(input: {
   pillar: NativePillar;
   duration: 35 | 45 | 55;
   language?: "id" | "en";
+  region?: string;
+  era?: string;
+  visualMode?: NativeVisualMode;
 }): NativeStory {
   const topic = clean(input.topic);
   const topicLabel = topic.replace(/[.!?]+$/, "");
@@ -77,6 +92,9 @@ export function generateNativeStory(input: {
   const sourceNotes = clean(input.sourceNotes || "");
   const sourceUrls = (input.sourceUrls || []).filter((url) => url.startsWith("https://")).slice(0, 5);
   const categoryLabel = NATIVE_CATEGORIES.find((item) => item.id === input.category)?.label || "General knowledge";
+  const visualMode = input.visualMode || chooseVisualMode(input.category, input.mode, input.pillar);
+  const regionContext = clean(input.region || "");
+  const eraContext = clean(input.era || "");
   const editorialWarnings: string[] = [];
   if (input.mode === "fact" && sourceUrls.length === 0 && !sourceNotes) editorialWarnings.push("Factual topic has no supplied sources. Research and verify every date, name, number and causal claim before publication.");
   if (input.mode === "tragedy") editorialWarnings.push("Handle victims and survivors with dignity. Avoid graphic imagery, sensational hooks, unverified casualty figures and speculation about motives.");
@@ -250,7 +268,12 @@ export function generateNativeStory(input: {
       duration: segment,
       narration: item.narration,
       action: item.action,
-      visualPrompt: `Original minimal 2D stickman documentary animation, recurring character ${lead} with consistent round white head, thin black limbs and a distinctive green scarf; category: ${categoryLabel}; ${item.action} Vertical 9:16, high contrast, respectful non-graphic reconstruction, clear silhouette, simple readable background, centered safe composition, no text, no logo, no watermark. Never present generated scenes as authentic archival footage.`,
+      visualMode,
+      actionSequence: [item.action, "Show the physical consequence of the action", "Carry character and environment continuity into the next shot"],
+      environmentPrompt: `Build a context-accurate environment for ${categoryLabel}. Region: ${regionContext || "research and infer only from verified story context"}. Era: ${eraContext || "do not invent precise period details"}. Match local geography, climate, architecture, vegetation, clothing, materials and technology. ${item.action}`,
+      visualPrompt: visualMode === "stickman_3d"
+        ? `Original 3D stickman character animation for a story where simplified expressive figures improve clarity. Recurring character ${lead}, consistent rig and outfit. ${item.action} Vertical 9:16, expressive body acting, clear props and background.`
+        : `Context-accurate cinematic 3D story reconstruction for ${categoryLabel}. Region: ${regionContext || "derive from verified story context"}. Era: ${eraContext || "avoid unsupported period claims"}. Depict the actual narrated action with story-specific characters, architecture, terrain, props and environmental motion. ${item.action} Vertical 9:16, cinematic staging, consistent character identity, non-graphic when sensitive. Never present generated scenes as authentic archival footage.`,
       caption: item.caption,
       sound: item.sound,
     };
@@ -267,6 +290,9 @@ export function generateNativeStory(input: {
     topic,
     category: input.category,
     mode: input.mode,
+    visualMode,
+    region: regionContext,
+    era: eraContext,
     sourceNotes,
     sourceUrls,
     verificationStatus: input.mode === "myth" || input.mode === "legend" ? "MYTH_OR_LEGEND" : sourceUrls.length || sourceNotes ? "SOURCES_PROVIDED" : "NEEDS_RESEARCH",
