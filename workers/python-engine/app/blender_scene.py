@@ -366,33 +366,59 @@ def build_context_environment(profile: dict, dark, cyan, stone):
 
 
 def animate_story_action(actor, limbs, action: str, start_frame: int, middle_frame: int, end_frame: int):
-    """Translate narration verbs into visible body acting rather than idle gestures."""
+    """Turn story verbs into distinct, readable full-body action beats."""
     words = action.lower()
-    pushing = any(w in words for w in ("push", "pushing", "mendorong", "menggerakkan pulau", "moves the island", "move the island", "shove"))
-    actor.location.x = -0.85 if pushing else -0.35
+    has = lambda *terms: any(term in words for term in terms)
+    pushing = has("push", "pushing", "mendorong", "menggerakkan pulau", "moves the island", "move the island", "shove")
+    running = has("run", "running", "lari", "flee", "escape", "berlari", "evacuate", "mengungsi", "chase", "mengejar")
+    climbing = has("climb", "climbing", "memanjat", "naik")
+    carrying = has("carry", "carrying", "angkat", "rescue", "menolong", "help", "bawa", "evacuate", "menggendong")
+    rowing = has("row", "rowing", "mendayung", "paddle", "kayuh")
+    reacting = has("shock", "terkejut", "surprise", "reveal", "muncul", "fear", "takut", "panic", "panik")
+    falling = has("fall", "jatuh", "collapse", "terjatuh", "stumble")
+    actor.rotation_euler = (0, 0, 0)
+    actor.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+    actor.location.x = -0.85 if pushing else -0.55 if running or climbing or rowing else -0.2
     actor.keyframe_insert(data_path="location", frame=start_frame)
-    actor.location.x = 0.25 if pushing else 0.45 if any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "approach", "mendekat")) else 0.0
+    actor.location.x = 0.25 if pushing else 0.72 if running else -0.05 if climbing else 0.35 if carrying or rowing else 0.0
+    actor.location.z = 0.0
     actor.keyframe_insert(data_path="location", frame=middle_frame)
-    actor.location.x = 0.85 if pushing else 0.0
+    actor.location.x = 0.85 if pushing else 1.05 if running else 0.45 if carrying or rowing else 0.0
+    actor.location.z = 0.0
     actor.keyframe_insert(data_path="location", frame=end_frame)
+
     if pushing:
-        pose_l, pose_r = (-1.15, 0, -.45), (-1.15, 0, .45)
-    elif any(w in words for w in ("run", "lari", "flee", "escape", "berlari", "climb", "naik")):
-        pose_l, pose_r = (-1.05, 0, -.2), (1.05, 0, .2)
-    elif any(w in words for w in ("carry", "angkat", "rescue", "menolong", "help", "bawa")):
-        pose_l, pose_r = (-.7, 0, -.35), (-.7, 0, .35)
-    elif any(w in words for w in ("fall", "jatuh", "collapse", "terjatuh")):
-        pose_l, pose_r = (1.1, 0, -.9), (1.1, 0, .9)
-        actor.rotation_euler.y = .65
+        pose_l, pose_r = (-1.25, 0, -.55), (-1.25, 0, .55)
+    elif running:
+        pose_l, pose_r = (-1.15, 0, -.45), (1.15, 0, .45)
+    elif climbing:
+        pose_l, pose_r = (-1.35, 0, -.2), (.95, 0, .2)
+        actor.location.z = 0.35
+        actor.keyframe_insert(data_path="location", frame=middle_frame)
+    elif carrying:
+        pose_l, pose_r = (-.95, 0, -.5), (-.95, 0, .5)
+    elif rowing:
+        pose_l, pose_r = (-.95, 0, -.7), (-.95, 0, .7)
+    elif falling:
+        pose_l, pose_r = (1.15, 0, -.95), (1.15, 0, .95)
+        actor.rotation_euler.y = .72
         actor.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
-    elif any(w in words for w in ("shock", "terkejut", "surprise", "reveal", "muncul")):
-        pose_l, pose_r = (-1.25, 0, -.65), (-1.25, 0, .65)
+        actor.rotation_euler.y = .15
+        actor.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+    elif reacting:
+        pose_l, pose_r = (-1.3, 0, -.7), (-1.3, 0, .7)
     else:
-        pose_l, pose_r = (-.25, 0, -.3), (-.25, 0, .3)
+        # Even a quiet beat has a deliberate action pose, not a repeated walk cycle.
+        pose_l, pose_r = (-.45, 0, -.25), (-.45, 0, .25)
+    key_rotation(limbs["armL"], start_frame, (0, 0, -.12))
+    key_rotation(limbs["armR"], start_frame, (0, 0, .12))
     key_rotation(limbs["armL"], middle_frame, pose_l)
     key_rotation(limbs["armR"], middle_frame, pose_r)
-    key_rotation(limbs["legL"], middle_frame, (.55 if "run" in words or "lari" in words else 0, 0, 0))
-    key_rotation(limbs["legR"], middle_frame, (-.55 if "run" in words or "lari" in words else 0, 0, 0))
+    stride = .62 if running or climbing else .32 if rowing else 0.0
+    key_rotation(limbs["legL"], middle_frame, (stride, 0, 0))
+    key_rotation(limbs["legR"], middle_frame, (-stride, 0, 0))
+    key_rotation(limbs["legL"], end_frame, (0, 0, 0))
+    key_rotation(limbs["legR"], end_frame, (0, 0, 0))
 
 
 
@@ -639,19 +665,23 @@ def main():
         "Standard"
     )
 
-    # Animate full-body acting beats and articulated limbs with looping walk/gesture keys.
-    for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
-        t = frame / args.fps
-        hero.location.z = abs(math.sin(t * 5.0)) * .045
-        hero.keyframe_insert(data_path="location", frame=frame)
-        friend.location.z = abs(math.sin(t * 4.2 + 1.0)) * .035
-        friend.keyframe_insert(data_path="location", frame=frame)
-        swing = math.sin(t * 5.0) * .45
-        key_rotation(hero_limbs["armL"], frame, (swing, 0, -.12))
-        key_rotation(hero_limbs["armR"], frame, (-swing, 0, .12))
-        key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
-        key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
-        key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
+    # Only the explicitly selected stickman art direction receives the simple idle cycle.
+    # Cinematic 3D scenes must be driven by their per-shot story actions above.
+    if visual_mode == "stickman_3d":
+        for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
+            t = frame / args.fps
+            hero.location.z = abs(math.sin(t * 5.0)) * .045
+            hero.keyframe_insert(data_path="location", frame=frame)
+            friend.location.z = abs(math.sin(t * 4.2 + 1.0)) * .035
+            friend.keyframe_insert(data_path="location", frame=frame)
+            swing = math.sin(t * 5.0) * .45
+            key_rotation(hero_limbs["armL"], frame, (swing, 0, -.12))
+            key_rotation(hero_limbs["armR"], frame, (-swing, 0, .12))
+            key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
+            key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
+            key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
+    
+    
 
     bpy.ops.render.render(animation=True)
     if not output.is_file() or output.stat().st_size < 1024:
