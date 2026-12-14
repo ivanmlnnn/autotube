@@ -388,6 +388,50 @@ def animate_story_action(actor, limbs, action: str, start_frame: int, middle_fra
     key_rotation(limbs["legR"], middle_frame, (-.55 if "run" in words or "lari" in words else 0, 0, 0))
 
 
+
+def animate_environment_objects(objects, action: str, start_frame: int, middle_frame: int, end_frame: int):
+    """Animate environment elements that carry the story: water, smoke, trees, ships and fire."""
+    words = action.lower()
+    for obj in objects:
+        name = obj.name.lower()
+        if "water" in name or "ocean" in name or "bay" in name:
+            base_z = obj.location.z
+            obj.location.z = base_z
+            obj.keyframe_insert(data_path="location", frame=start_frame)
+            obj.location.z = base_z + (0.10 if any(w in words for w in ("rise", "rises", "flood", "gelombang", "pasang")) else 0.025)
+            obj.keyframe_insert(data_path="location", frame=middle_frame)
+            obj.location.z = base_z
+            obj.keyframe_insert(data_path="location", frame=end_frame)
+        elif "ash cloud" in name or "smoke" in name:
+            base_z = obj.location.z
+            obj.keyframe_insert(data_path="location", frame=start_frame)
+            obj.location.z = base_z + 0.38
+            obj.keyframe_insert(data_path="location", frame=middle_frame)
+            obj.location.z = base_z + 0.62
+            obj.keyframe_insert(data_path="location", frame=end_frame)
+        elif "canopy" in name or "palm crown" in name:
+            obj.rotation_euler.y = -.04
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.y = .10 if any(w in words for w in ("wind", "storm", "angin", "badai")) else .045
+            obj.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
+            obj.rotation_euler.y = -.04
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+        elif "ship" in name or "sail" in name:
+            obj.rotation_euler.y = -.025
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.y = .10
+            obj.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
+            obj.rotation_euler.y = -.025
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+        elif "flame" in name or "fire" in name:
+            obj.scale = (1.0, 1.0, .85)
+            obj.keyframe_insert(data_path="scale", frame=start_frame)
+            obj.scale = (1.0, 1.0, 1.22)
+            obj.keyframe_insert(data_path="scale", frame=middle_frame)
+            obj.scale = (1.0, 1.0, .95)
+            obj.keyframe_insert(data_path="scale", frame=end_frame)
+
+
 def main():
     args = parse_args()
     story_data = {}
@@ -502,6 +546,7 @@ def main():
                     environment_root.keyframe_insert(data_path="location", frame=start_frame)
                     environment_root.location.x = 0.12 if index % 2 == 0 else -0.12
                     environment_root.keyframe_insert(data_path="location", frame=end_frame)
+                    animate_environment_objects(environment_objects, action, start_frame, middle_frame, end_frame)
             props = _scene_prop_objects(visual_context, index, dark, cyan)
             _key_scene_visibility(props, start_frame, end_frame)
     else:
