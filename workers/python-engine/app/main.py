@@ -341,7 +341,7 @@ def _render_3d_job(request: BlenderRenderRequest, job_dir: Path) -> None:
         story_path = job_dir / "story.json"
         scene_payload = [scene.model_dump() for scene in request.scenes]
         visual_profile = direct_visuals(
-            topic=request.title,
+            topic=request.title + " " + " ".join(str(scene.get("action", "")) + " " + str(scene.get("visual_prompt", "")) for scene in scene_payload),
             category=request.category,
             mode=request.story_mode,
             region=request.region,
