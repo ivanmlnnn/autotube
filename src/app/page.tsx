@@ -11,6 +11,9 @@ type Scene = {
   narration: string;
   action: string;
   visualPrompt: string;
+  visualMode: string;
+  actionSequence: string[];
+  environmentPrompt: string;
   caption: string;
   sound: string;
 };
@@ -22,6 +25,9 @@ type Cerita = {
   topic: string;
   category: string;
   mode: string;
+  visualMode: string;
+  region: string;
+  era: string;
   sourceNotes: string;
   sourceUrls: string[];
   verificationStatus: string;
@@ -71,6 +77,8 @@ export default function Home() {
   const [pillar, setPillar] = useState("hidden_truth");
   const [category, setCategory] = useState("open_topic");
   const [mode, setMode] = useState("fact");
+  const [region, setRegion] = useState("");
+  const [era, setEra] = useState("");
   const [sourceNotes, setSourceNotes] = useState("");
   const [sourceUrls, setSourceUrls] = useState("");
   const [duration, setDuration] = useState(45);
@@ -113,7 +121,7 @@ export default function Home() {
       const response = await fetch("/api/studio/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, sourceNotes, sourceUrls, duration, language: voice === "id" ? "id" : "en" }),
+        body: JSON.stringify({ topic: topic.trim(), pillar, category, mode, region, era, sourceNotes, sourceUrls, duration, language: voice === "id" ? "id" : "en" }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Cerita engine gagal.");
@@ -189,12 +197,18 @@ export default function Home() {
         body: JSON.stringify({
           title: story.title,
           duration_seconds: story.duration,
+          visualMode: story.visualMode || "auto",
+          category: story.category,
+          storyMode: story.mode,
+          region: story.region || region,
+          era: story.era || era,
           voice,
           scenes: story.scenes.map((scene) => ({
             caption: scene.caption || scene.action,
             narration: scene.narration,
             action: scene.action,
             visualPrompt: scene.visualPrompt,
+            actionSequence: scene.actionSequence,
             sound: scene.sound,
             start: scene.start,
             duration: scene.duration,
@@ -294,6 +308,10 @@ export default function Home() {
             <div><label htmlFor="mode">Jenis konten</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value)}>{modes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
           </div>
           <div className="field-row">
+            <div><label htmlFor="region">Daerah / lokasi cerita</label><input id="region" value={region} onChange={(event) => setRegion(event.target.value)} placeholder="Contoh: Mont Saint-Michel, Papua, Bekasi" maxLength={160} /></div>
+            <div><label htmlFor="era">Zaman / periode</label><input id="era" value={era} onChange={(event) => setEra(event.target.value)} placeholder="Contoh: abad ke-11, 1940-an, modern" maxLength={120} /></div>
+          </div>
+          <div className="field-row">
             <div><label htmlFor="pillar">Pola cerita</label><select id="pillar" value={pillar} onChange={(event) => setPillar(event.target.value)}>{pillars.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></div>
             <div><label htmlFor="duration">Durasi video</label><select id="duration" value={duration} onChange={(event) => setDuration(Number(event.target.value))}><option value={35}>35 seconds</option><option value={45}>45 seconds</option><option value={55}>55 seconds</option></select></div>
           </div>
@@ -319,7 +337,7 @@ export default function Home() {
               ["06", "Quality gate", "Human review before any publishing action."],
             ].map(([n, name, detail]) => <div className="pipeline-row" key={n}><span>{n}</span><div><strong>{name}</strong><small>{detail}</small></div></div>)}
           </div>
-          <div className="engine-note"><strong>Status fitur saat ini</strong><p>Cerita planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The current 3D renderer is procedural, not a neural video model; rich environments, natural neural TTS, sound design and YouTube publishing remain unfinished.</p></div>
+          <div className="engine-note"><strong>Status fitur saat ini</strong><p>Cerita planning and the render integration are implemented. The self-hosted Blender worker and private API connection are deployed. The visual director now selects cinematic 3D, stickman 3D or hybrid treatment from story context. Blender builds procedural location-specific environments and animates character actions. This is not a neural video model; detailed custom assets, natural neural TTS, advanced sound design and YouTube publishing remain unfinished.</p></div>
         </article>
       </section>
 
@@ -348,7 +366,7 @@ export default function Home() {
           <button className={tab === "qc" ? "tab active" : "tab"} onClick={() => setTab("qc")}>Pemeriksaan</button>
         </div>
         {tab === "story" && <div className="story-content">
-          <div className="story-highlight"><small>KATEGORI KONTEN</small><p>{(story.category || "open_topic").replaceAll("_", " ")} · {story.mode || "inspired"} · {(story.verificationStatus || "NEEDS_RESEARCH").replaceAll("_", " ")}</p></div>
+          <div className="story-highlight"><small>KATEGORI & VISUAL DIRECTOR</small><p>{(story.category || "open_topic").replaceAll("_", " ")} · {story.mode || "inspired"} · {(story.visualMode || "auto").replaceAll("_", " ")} · {(story.verificationStatus || "NEEDS_RESEARCH").replaceAll("_", " ")}</p><p className="muted">Lokasi: {story.region || "ditentukan dari konteks"} · Zaman: {story.era || "tidak dispesifikkan"}</p></div>
           {(story.editorialWarnings || []).map((warning, index) => <div className="engine-note" key={index}><strong>Editorial warning</strong><p>{warning}</p></div>)}
           <div className="story-highlight"><small>HOOK</small><p>{story.hook}</p></div>
           <h3>Naskah narasi</h3><p className="narration">{story.narration}</p>

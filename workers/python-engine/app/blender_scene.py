@@ -1,4 +1,4 @@
-"""Procedural 3D stickman short renderer for Blender background mode.
+"""Context-aware procedural 3D story renderer for Blender background mode.
 
 Usage:
   blender -b --python app/blender_scene.py -- --output /data/jobs/demo.mp4 --duration 12 --title "The Lost Key"
@@ -238,6 +238,233 @@ def _key_scene_visibility(objects, start_frame: int, end_frame: int):
         obj.keyframe_insert(data_path="hide_render", frame=end_frame + 1)
 
 
+
+
+def build_cinematic_actor(prefix: str, x: float, body_mat, accent_mat, scale: float = 1.0):
+    """Build a stylized human-like 3D actor with separately animated limbs."""
+    root = bpy.data.objects.new(prefix + "_root", None)
+    bpy.context.collection.objects.link(root)
+    root.location.x = x
+    limbs = {}
+
+    def attach(obj):
+        obj.parent = root
+        return obj
+
+    attach(uv_sphere(prefix + "_head", (0, 0, 2.28 * scale), (.27 * scale, .25 * scale, .31 * scale), accent_mat))
+    attach(cylinder_between(prefix + "_torso", (0, 0, 1.12 * scale), (0, 0, 1.98 * scale), .22 * scale, body_mat))
+    attach(uv_sphere(prefix + "_hip", (0, 0, 1.08 * scale), (.24 * scale, .18 * scale, .18 * scale), body_mat))
+    limbs["armL"] = attach(cylinder_between(prefix + "_armL", (-.12 * scale, 0, 1.88 * scale), (-.48 * scale, 0, 1.35 * scale), .085 * scale, body_mat))
+    limbs["armR"] = attach(cylinder_between(prefix + "_armR", (.12 * scale, 0, 1.88 * scale), (.48 * scale, 0, 1.35 * scale), .085 * scale, body_mat))
+    limbs["legL"] = attach(cylinder_between(prefix + "_legL", (-.11 * scale, 0, 1.0 * scale), (-.2 * scale, 0, .16 * scale), .105 * scale, body_mat))
+    limbs["legR"] = attach(cylinder_between(prefix + "_legR", (.11 * scale, 0, 1.0 * scale), (.2 * scale, 0, .16 * scale), .105 * scale, body_mat))
+    attach(uv_sphere(prefix + "_handL", (-.48 * scale, 0, 1.35 * scale), (.11 * scale, .11 * scale, .11 * scale), accent_mat))
+    attach(uv_sphere(prefix + "_handR", (.48 * scale, 0, 1.35 * scale), (.11 * scale, .11 * scale, .11 * scale), accent_mat))
+    return root, limbs
+
+
+def build_context_environment(profile: dict, dark, cyan, stone):
+    """Create a recognizable environment from topic, region and story profile."""
+    words = " ".join(str(profile.get(key, "")) for key in ("topic", "region", "environment")).lower()
+    root = bpy.data.objects.new("ContextEnvironment_ROOT", None)
+    bpy.context.collection.objects.link(root)
+    objects = []
+
+    def attach(obj):
+        obj.parent = root
+        objects.append(obj)
+        return obj
+
+    def cube(name, location, scale, mat, bevel=0.06):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.data.materials.append(mat)
+        if bevel:
+            mod = obj.modifiers.new("Environment edge bevel", "BEVEL")
+            mod.width = bevel
+            mod.segments = 2
+        return attach(obj)
+
+    def cone(name, location, radius, depth, mat, vertices=12):
+        bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=0.0, depth=depth, location=location)
+        obj = bpy.context.object
+        obj.name = name
+        obj.data.materials.append(mat)
+        return attach(obj)
+
+    def cylinder(name, location, radius, depth, mat, vertices=24):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=location)
+        obj = bpy.context.object
+        obj.name = name
+        obj.data.materials.append(mat)
+        return attach(obj)
+
+    water_mat = material("Deep contextual water", (.018, .16, .22), roughness=.28)
+    vegetation = material("Context vegetation", (.045, .22, .12), roughness=.9)
+    warm_stone = material("Weathered regional stone", (.34, .30, .23), roughness=.92)
+    profile["environment_objects"] = []
+
+    if "mont saint-michel" in words or "normandy" in words or "tidal island" in words:
+        # Tidal bay, rocky island, medieval abbey and a giant stone creature.
+        cube("Tidal Bay Water", (0, 2.8, -.18), (14, 9, .18), water_mat, 0)
+        cylinder("Mont Island Rock", (0, 2.0, .34), 2.0, .9, warm_stone, 12)
+        cylinder("Abbey Lower Keep", (0, 2.0, 1.12), .72, 1.0, stone, 10)
+        cube("Abbey Nave", (0, 2.0, 1.72), (1.25, .85, 1.2), warm_stone)
+        cone("Abbey Spire", (0, 2.0, 2.75), .48, 1.7, stone, 8)
+        for side in (-1, 1):
+            cube("Abbey Tower", (side * .72, 2.0, 1.72), (.34, .42, 1.8), warm_stone)
+            cone("Abbey Tower Roof", (side * .72, 2.0, 2.78), .28, .55, dark, 4)
+        profile["environment_objects"].append("tidal island, rocky mound, medieval abbey, towers, surrounding sea")
+    elif any(term in words for term in ("volcano", "eruption", "gunung", "ash plume")):
+        cone("Volcanic Mountain", (0, 2.8, 1.0), 3.0, 3.6, warm_stone, 9)
+        cone("Crater Rim", (0, 2.8, 2.55), .82, .75, dark, 10)
+        for i in range(5):
+            smoke = uv_sphere("Volcanic Ash Cloud", ((i - 2) * .38, 2.8, 3.1 + i * .23), (.48, .42, .55), dark)
+            attach(smoke)
+        profile["environment_objects"].append("volcanic mountain, crater rim, ash cloud")
+    elif any(term in words for term in ("forest", "jungle", "hutan", "rainforest", "papua")):
+        for i, x in enumerate((-3.0, -2.0, 2.0, 3.0)):
+            cylinder("Forest Tree Trunk", (x, 2.7, 1.0), .18, 2.0, warm_stone, 10)
+            attach(uv_sphere("Forest Canopy", (x, 2.7, 2.2), (.85, .72, .9), vegetation))
+        profile["environment_objects"].append("layered forest trunks and canopy")
+    elif any(term in words for term in ("island", "coast", "ocean", "sea", "pulau", "laut", "ship", "kapal")):
+        cube("Ocean Surface", (0, 3.0, -.18), (14, 10, .18), water_mat, 0)
+        cube("Ship Hull", (0, 2.4, .45), (2.8, .85, .55), warm_stone)
+        cylinder("Ship Mast", (0, 2.4, 1.55), .075, 2.0, dark, 10)
+        cone("Ship Sail", (.42, 2.4, 1.6), .78, 1.55, cyan, 3)
+        profile["environment_objects"].append("open sea, ship hull, mast and sail")
+    elif any(term in words for term in ("temple", "candi", "abbey", "castle", "fortress", "ancient")):
+        cube("Ancient Monument Base", (0, 2.7, .38), (3.2, 1.5, .75), warm_stone)
+        for level, width in enumerate((2.5, 1.9, 1.25)):
+            cube("Monument Terrace", (0, 2.7, .85 + level * .55), (width, 1.2, .42), stone)
+        cone("Monument Crown", (0, 2.7, 2.45), .72, .9, warm_stone, 8)
+        profile["environment_objects"].append("layered monumental stone architecture")
+    elif any(term in words for term in ("bali", "java", "jawa", "sumatra", "aceh", "kalimantan", "sulawesi", "maluku", "indonesia")):
+        # Broad Indonesian regional set dressing; named province presets take priority above.
+        for x in (-3.2, 3.2):
+            cylinder("Tropical Palm Trunk", (x, 3.1, 1.0), .13, 2.0, warm_stone, 10)
+            attach(uv_sphere("Tropical Palm Crown", (x, 3.1, 2.05), (.72, .55, .48), vegetation))
+        cube("Rice Field Terrace", (0, 4.1, -.02), (7.5, 3.0, .12), vegetation, 0)
+        cube("Vernacular Timber House", (0, 2.9, .92), (1.8, 1.25, 1.75), warm_stone)
+        cone("Timber House Roof", (0, 2.9, 2.12), 1.25, .9, dark, 4)
+        profile["environment_objects"].append("tropical Indonesian landscape, rice terrace, palms and vernacular house")
+    else:
+        # Neutral but story-specific stage, not the former portal/house preset.
+        cube("Story Location Ground", (0, 2.8, -.14), (12, 8, .22), dark, 0)
+        for x in (-3.4, 3.4):
+            cube("Location Structure", (x, 3.2, .9), (1.3, .8, 1.8), warm_stone)
+        profile["environment_objects"].append("location ground and contextual structures")
+
+    water_context = (str(profile.get("topic", "")) + " " + str(profile.get("region", ""))).lower()
+    water_scene = any(term in water_context for term in ("island", "coast", "ocean", "sea", "pulau", "laut", "ship", "kapal", "tidal bay"))
+    if not water_scene:
+        cube("Context Terrain Ground", (0, 2.8, -.18), (14, 10, .2), dark, 0)
+    profile["environment_objects"] = list(dict.fromkeys(profile["environment_objects"]))
+    return root, objects
+
+
+def animate_story_action(actor, limbs, action: str, start_frame: int, middle_frame: int, end_frame: int):
+    """Turn story verbs into distinct, readable full-body action beats."""
+    words = action.lower()
+    has = lambda *terms: any(term in words for term in terms)
+    pushing = has("push", "pushing", "mendorong", "menggerakkan pulau", "moves the island", "move the island", "shove")
+    running = has("run", "running", "lari", "flee", "escape", "berlari", "evacuate", "mengungsi", "chase", "mengejar")
+    climbing = has("climb", "climbing", "memanjat", "naik")
+    carrying = has("carry", "carrying", "angkat", "rescue", "menolong", "help", "bawa", "evacuate", "menggendong")
+    rowing = has("row", "rowing", "mendayung", "paddle", "kayuh")
+    reacting = has("shock", "terkejut", "surprise", "reveal", "muncul", "fear", "takut", "panic", "panik")
+    falling = has("fall", "jatuh", "collapse", "terjatuh", "stumble")
+    actor.rotation_euler = (0, 0, 0)
+    actor.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+    actor.location.x = -0.85 if pushing else -0.55 if running or climbing or rowing else -0.2
+    actor.keyframe_insert(data_path="location", frame=start_frame)
+    actor.location.x = 0.25 if pushing else 0.72 if running else -0.05 if climbing else 0.35 if carrying or rowing else 0.0
+    actor.location.z = 0.0
+    actor.keyframe_insert(data_path="location", frame=middle_frame)
+    actor.location.x = 0.85 if pushing else 1.05 if running else 0.45 if carrying or rowing else 0.0
+    actor.location.z = 0.0
+    actor.keyframe_insert(data_path="location", frame=end_frame)
+
+    if pushing:
+        pose_l, pose_r = (-1.25, 0, -.55), (-1.25, 0, .55)
+    elif running:
+        pose_l, pose_r = (-1.15, 0, -.45), (1.15, 0, .45)
+    elif climbing:
+        pose_l, pose_r = (-1.35, 0, -.2), (.95, 0, .2)
+        actor.location.z = 0.35
+        actor.keyframe_insert(data_path="location", frame=middle_frame)
+    elif carrying:
+        pose_l, pose_r = (-.95, 0, -.5), (-.95, 0, .5)
+    elif rowing:
+        pose_l, pose_r = (-.95, 0, -.7), (-.95, 0, .7)
+    elif falling:
+        pose_l, pose_r = (1.15, 0, -.95), (1.15, 0, .95)
+        actor.rotation_euler.y = .72
+        actor.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
+        actor.rotation_euler.y = .15
+        actor.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+    elif reacting:
+        pose_l, pose_r = (-1.3, 0, -.7), (-1.3, 0, .7)
+    else:
+        # Even a quiet beat has a deliberate action pose, not a repeated walk cycle.
+        pose_l, pose_r = (-.45, 0, -.25), (-.45, 0, .25)
+    key_rotation(limbs["armL"], start_frame, (0, 0, -.12))
+    key_rotation(limbs["armR"], start_frame, (0, 0, .12))
+    key_rotation(limbs["armL"], middle_frame, pose_l)
+    key_rotation(limbs["armR"], middle_frame, pose_r)
+    stride = .62 if running or climbing else .32 if rowing else 0.0
+    key_rotation(limbs["legL"], middle_frame, (stride, 0, 0))
+    key_rotation(limbs["legR"], middle_frame, (-stride, 0, 0))
+    key_rotation(limbs["legL"], end_frame, (0, 0, 0))
+    key_rotation(limbs["legR"], end_frame, (0, 0, 0))
+
+
+
+def animate_environment_objects(objects, action: str, start_frame: int, middle_frame: int, end_frame: int):
+    """Animate environment elements that carry the story: water, smoke, trees, ships and fire."""
+    words = action.lower()
+    for obj in objects:
+        name = obj.name.lower()
+        if "water" in name or "ocean" in name or "bay" in name:
+            base_z = obj.location.z
+            obj.location.z = base_z
+            obj.keyframe_insert(data_path="location", frame=start_frame)
+            obj.location.z = base_z + (0.10 if any(w in words for w in ("rise", "rises", "flood", "gelombang", "pasang")) else 0.025)
+            obj.keyframe_insert(data_path="location", frame=middle_frame)
+            obj.location.z = base_z
+            obj.keyframe_insert(data_path="location", frame=end_frame)
+        elif "ash cloud" in name or "smoke" in name:
+            base_z = obj.location.z
+            obj.keyframe_insert(data_path="location", frame=start_frame)
+            obj.location.z = base_z + 0.38
+            obj.keyframe_insert(data_path="location", frame=middle_frame)
+            obj.location.z = base_z + 0.62
+            obj.keyframe_insert(data_path="location", frame=end_frame)
+        elif "canopy" in name or "palm crown" in name:
+            obj.rotation_euler.y = -.04
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.y = .10 if any(w in words for w in ("wind", "storm", "angin", "badai")) else .045
+            obj.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
+            obj.rotation_euler.y = -.04
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+        elif "ship" in name or "sail" in name:
+            obj.rotation_euler.y = -.025
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.y = .10
+            obj.keyframe_insert(data_path="rotation_euler", frame=middle_frame)
+            obj.rotation_euler.y = -.025
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+        elif "flame" in name or "fire" in name:
+            obj.scale = (1.0, 1.0, .85)
+            obj.keyframe_insert(data_path="scale", frame=start_frame)
+            obj.scale = (1.0, 1.0, 1.22)
+            obj.keyframe_insert(data_path="scale", frame=middle_frame)
+            obj.scale = (1.0, 1.0, .95)
+            obj.keyframe_insert(data_path="scale", frame=end_frame)
+
+
 def main():
     args = parse_args()
     story_data = {}
@@ -276,8 +503,46 @@ def main():
     bpy.context.object.name = "Cyan story portal"
     bpy.context.object.data.materials.append(cyan)
 
-    hero, hero_limbs, _ = build_character("Hero", -1.1, white, black)
-    friend, friend_limbs, _ = build_character("Friend", 1.1, cyan, black)
+    hero, hero_limbs, hero_parts = build_character("Hero", -1.1, white, black)
+    friend, friend_limbs, friend_parts = build_character("Friend", 1.1, cyan, black)
+    visual_profile = story_data.get("visual_profile") if isinstance(story_data.get("visual_profile"), dict) else {}
+    visual_profile.setdefault("topic", args.title)
+    visual_mode = visual_profile.get("visual_mode", "cinematic_3d")
+    # Remove the old one-size-fits-all portal/house dressing; the director owns the set.
+    for legacy_name in ("Story environment house", "Cyan story portal"):
+        legacy_obj = bpy.data.objects.get(legacy_name)
+        if legacy_obj:
+            legacy_obj.hide_render = True
+    if visual_mode != "stickman_3d":
+        stage_obj = bpy.data.objects.get("Infinite stage")
+        if stage_obj:
+            stage_obj.hide_render = True
+    cinematic_actor = None
+    cinematic_limbs = None
+    monster_actor = None
+    monster_limbs = None
+    environment_root = None
+    environment_objects = []
+    if visual_mode != "stickman_3d":
+        # Hide generic stickmen entirely unless the director explicitly selected them.
+        for obj in hero_parts + friend_parts:
+            obj.hide_render = True
+        hero.hide_render = True
+        friend.hide_render = True
+        environment_root, environment_objects = build_context_environment(visual_profile, dark, cyan, dark)
+        actor_mat = material("Story character clothing", (.22, .32, .38), roughness=.72)
+        skin_mat = material("Story character skin", (.62, .43, .31), roughness=.82)
+        cinematic_actor, cinematic_limbs = build_cinematic_actor("StoryCharacter", -.35, actor_mat, skin_mat)
+        companion, companion_limbs = build_cinematic_actor("StoryCompanion", 1.05, cyan, skin_mat, .88)
+        profile_words = " ".join(str(value) for value in visual_profile.values()).lower()
+        if any(term in profile_words for term in ("monster", "creature", "giant", "raksasa")):
+            stone_mat = material("Ancient creature stone", (.28, .30, .29), roughness=.96)
+            monster_actor, monster_limbs = build_cinematic_actor("StoneGiant", 1.25, stone_mat, dark, 2.0)
+            monster_actor.location.y = 1.25
+        for obj in [companion] + [item for item in bpy.data.objects if item.name.startswith("StoryCompanion_")]:
+            obj.hide_render = True
+    else:
+        environment_root, environment_objects = build_context_environment(visual_profile, dark, cyan, dark)
 
     # Story-driven acting: each authored beat gets a timed pose and caption.
     if story_scenes:
@@ -294,7 +559,7 @@ def main():
             start_frame = max(1, min(total_frames, int(float(start_seconds) * args.fps) + 1))
             end_frame = max(start_frame + 1, min(total_frames, int((float(start_seconds) + float(duration_seconds)) * args.fps)))
             middle_frame = (start_frame + end_frame) // 2
-            action = str(beat.get("action") or beat.get("visual_prompt") or "").lower()
+            action = (str(beat.get("action") or beat.get("visual_prompt") or "") + " " + " ".join(str(item) for item in beat.get("action_sequence", []) if item)).lower()
             animate_expression("Hero", action, start_frame)
             animate_expression("Friend", action, start_frame)
             pose = 0.75 if any(word in action for word in ("point", "show", "reveal", "angkat")) else -0.65 if any(word in action for word in ("fear", "shock", "terkejut", "jatuh")) else 0.25
@@ -312,6 +577,22 @@ def main():
                 caption_obj = add_text(caption[:72], (-3.0, -1.15, 0.36), 0.15, cyan, f"Story beat {index + 1}")
                 _key_scene_visibility([caption_obj], start_frame, end_frame)
             visual_context = " ".join(str(beat.get(key) or "") for key in ("action", "visual_prompt", "caption"))
+            if cinematic_actor is not None and cinematic_limbs is not None:
+                animate_story_action(cinematic_actor, cinematic_limbs, action, start_frame, middle_frame, end_frame)
+                if monster_actor is not None and monster_limbs is not None:
+                    animate_story_action(monster_actor, monster_limbs, action, start_frame, middle_frame, end_frame)
+                    monster_actor.location.y = 1.25
+                    monster_actor.keyframe_insert(data_path="location", frame=middle_frame)
+                if environment_root is not None:
+                    island_move = any(term in action for term in ("moves the island", "move the island", "menggerakkan pulau", "pushes the island"))
+                    environment_root.location.x = -0.35 if island_move else (-0.12 if index % 2 == 0 else 0.12)
+                    environment_root.keyframe_insert(data_path="location", frame=start_frame)
+                    environment_root.location.x = 0.55 if island_move else (0.12 if index % 2 == 0 else -0.12)
+                    environment_root.keyframe_insert(data_path="location", frame=end_frame)
+                    if island_move:
+                        environment_root.rotation_euler.z = .035
+                        environment_root.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+                    animate_environment_objects(environment_objects, action, start_frame, middle_frame, end_frame)
             props = _scene_prop_objects(visual_context, index, dark, cyan)
             _key_scene_visibility(props, start_frame, end_frame)
     else:
@@ -384,19 +665,23 @@ def main():
         "Standard"
     )
 
-    # Animate full-body acting beats and articulated limbs with looping walk/gesture keys.
-    for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
-        t = frame / args.fps
-        hero.location.z = abs(math.sin(t * 5.0)) * .045
-        hero.keyframe_insert(data_path="location", frame=frame)
-        friend.location.z = abs(math.sin(t * 4.2 + 1.0)) * .035
-        friend.keyframe_insert(data_path="location", frame=frame)
-        swing = math.sin(t * 5.0) * .45
-        key_rotation(hero_limbs["armL"], frame, (swing, 0, -.12))
-        key_rotation(hero_limbs["armR"], frame, (-swing, 0, .12))
-        key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
-        key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
-        key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
+    # Only the explicitly selected stickman art direction receives the simple idle cycle.
+    # Cinematic 3D scenes must be driven by their per-shot story actions above.
+    if visual_mode == "stickman_3d":
+        for frame in range(1, scene.frame_end + 1, max(1, args.fps // 2)):
+            t = frame / args.fps
+            hero.location.z = abs(math.sin(t * 5.0)) * .045
+            hero.keyframe_insert(data_path="location", frame=frame)
+            friend.location.z = abs(math.sin(t * 4.2 + 1.0)) * .035
+            friend.keyframe_insert(data_path="location", frame=frame)
+            swing = math.sin(t * 5.0) * .45
+            key_rotation(hero_limbs["armL"], frame, (swing, 0, -.12))
+            key_rotation(hero_limbs["armR"], frame, (-swing, 0, .12))
+            key_rotation(hero_limbs["legL"], frame, (-swing * .55, 0, 0))
+            key_rotation(hero_limbs["legR"], frame, (swing * .55, 0, 0))
+            key_rotation(friend_limbs["armR"], frame, (math.sin(t * 2.2) * .25, 0, -.4))
+    
+    
 
     bpy.ops.render.render(animation=True)
     if not output.is_file() or output.stat().st_size < 1024:
