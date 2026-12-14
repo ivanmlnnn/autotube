@@ -11,6 +11,7 @@ from pydantic import ValidationError
 import app.main as engine
 from app.main import BlenderRenderRequest, PlanRequest, RenderRequest, StoryboardRenderRequest, _concat_manifest
 from app.visual_render import create_storyboard_frames
+from app.visual_director import direct_visuals, validate_scene_contract
 
 
 class RequestContractTests(unittest.TestCase):
@@ -154,10 +155,57 @@ class RequestContractTests(unittest.TestCase):
                 self.assertGreater(len(download.content), 1000)
 
 
+    def test_visual_director_uses_cinematic_3d_for_tragedy(self):
+        profile = direct_visuals(
+            topic="A documented coastal disaster",
+            category="nature_disaster",
+            mode="tragedy",
+            region="Papua, Indonesia",
+            era="1940s",
+        )
+        self.assertEqual(profile["visual_mode"], "cinematic_3d")
+        self.assertIn("Papua", profile["region"])
+        self.assertTrue(profile["non_graphic"])
+
+    def test_visual_director_keeps_stickman_for_social_experiment(self):
+        profile = direct_visuals(
+            topic="A kindness social experiment",
+            category="open_topic",
+            mode="inspired",
+            pillar="social_experiment",
+        )
+        self.assertEqual(profile["visual_mode"], "stickman_3d")
+
+    def test_visual_director_recognizes_mont_saint_michel_environment(self):
+        profile = direct_visuals(
+            topic="The giant stone creature moves Mont Saint-Michel",
+            category="world_mythology",
+            mode="inspired",
+        )
+        self.assertEqual(profile["visual_mode"], "cinematic_3d")
+        self.assertIn("tidal bay", profile["environment"])
+
+    def test_scene_qc_flags_idle_pose_only(self):
+        issues = validate_scene_contract({"action": "The character stands and looks."})
+        self.assertIn("idle_pose_only", issues)
+        self.assertIn("missing_visual_prompt", issues)
+
     def test_blender_request_contract(self):
-        request = BlenderRenderRequest(job_id="blender_123", title="The Lost Key", duration_seconds=45)
+        request = BlenderRenderRequest(
+            job_id="blender_123",
+            title="The Lost Key",
+            duration_seconds=45,
+            visual_mode="cinematic_3d",
+            category="nature_disaster",
+            story_mode="tragedy",
+            region="Papua, Indonesia",
+            era="1940s",
+            scenes=[{"action": "A character runs toward the river", "action_sequence": ["run", "reach the river"]}],
+        )
         self.assertEqual(request.duration_seconds, 45)
         self.assertEqual(request.fps, 24)
+        self.assertEqual(request.visual_mode, "cinematic_3d")
+        self.assertEqual(request.scenes[0].action_sequence[0], "run")
 
     def test_blender_request_rejects_unsafe_job_id(self):
         with self.assertRaises(ValidationError):
