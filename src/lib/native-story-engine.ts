@@ -273,11 +273,11 @@ export function generateNativeStory(input: {
       narration: item.narration,
       action: item.action,
       visualMode,
-      actionSequence: [item.action, "Show the physical consequence of the action", "Carry character and environment continuity into the next shot"],
-      environmentPrompt: `Build a context-accurate environment for ${categoryLabel}. Region: ${regionContext || "research and infer only from verified story context"}. Era: ${eraContext || "do not invent precise period details"}. Match local geography, climate, architecture, vegetation, clothing, materials and technology. ${item.action}`,
+      actionSequence: [`Animate the defining action from "${topicLabel}" using source-backed scene details`, item.action, "Show the physical consequence of the action", "Carry character and environment continuity into the next shot"],
+      environmentPrompt: `Build a context-accurate environment for the story "${topicLabel}" in ${categoryLabel}. Region: ${regionContext || "research and infer only from verified story context"}. Era: ${eraContext || "do not invent precise period details"}. Match local geography, climate, architecture, vegetation, clothing, materials and technology. ${item.action}`,
       visualPrompt: visualMode === "stickman_3d"
         ? `Original 3D stickman character animation for a story where simplified expressive figures improve clarity. Recurring character ${lead}, consistent rig and outfit. ${item.action} Vertical 9:16, expressive body acting, clear props and background.`
-        : `Context-accurate cinematic 3D story reconstruction for ${categoryLabel}. Region: ${regionContext || "derive from verified story context"}. Era: ${eraContext || "avoid unsupported period claims"}. Depict the actual narrated action with story-specific characters, architecture, terrain, props and environmental motion. ${item.action} Vertical 9:16, cinematic staging, consistent character identity, non-graphic when sensitive. Never present generated scenes as authentic archival footage.`,
+        : `Context-accurate cinematic 3D story reconstruction for "${topicLabel}" in ${categoryLabel}. Region: ${regionContext || "derive from verified story context"}. Era: ${eraContext || "avoid unsupported period claims"}. Depict the actual narrated action with story-specific characters, architecture, terrain, props and environmental motion. ${item.action} Vertical 9:16, cinematic staging, consistent character identity, non-graphic when sensitive. Never present generated scenes as authentic archival footage.`,
       caption: item.caption,
       sound: item.sound,
     };
